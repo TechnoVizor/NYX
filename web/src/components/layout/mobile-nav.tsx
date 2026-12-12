@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { LogOut, Menu, Monitor, Moon, Plus, Sun } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LocaleSwitch } from "@/components/shared/locale-switch";
 import { useSignOut } from "@/components/layout/topbar";
 import { useMe } from "@/lib/api/hooks";
 import { navGroups, primaryNav, settingsNav } from "@/lib/nav";
@@ -16,6 +18,7 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 /** Phones: the path in a bottom bar; Setup, New scan and Sign out behind More. */
 export function MobileNav() {
   const pathname = usePathname();
+  const t = useTranslations();
   const { signOut, error } = useSignOut();
   const [more, setMore] = useState(false);
   const canScan = useMe().data?.role !== "viewer";
@@ -25,11 +28,11 @@ export function MobileNav() {
   return (
     <>
       <nav
-        aria-label="Primary"
+        aria-label={t("nav.primary")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-1 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="grid grid-cols-6">
-          {primaryNav.map(({ label, href, icon: Icon, tour }) => {
+          {primaryNav.map(({ key, href, icon: Icon, tour }) => {
             const active = isActive(pathname, href);
             return (
               <li key={href}>
@@ -44,7 +47,7 @@ export function MobileNav() {
                 >
                   {active && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand" aria-hidden />}
                   <Icon className={cn("size-5", active && "text-brand")} />
-                  {label}
+                  {t(`nav.${key}`)}
                 </Link>
               </li>
             );
@@ -56,7 +59,7 @@ export function MobileNav() {
               className="flex min-h-14 w-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground"
             >
               <Menu className="size-5" />
-              More
+              {t("nav.more")}
             </button>
           </li>
         </ul>
@@ -65,17 +68,17 @@ export function MobileNav() {
       <Dialog open={more} onOpenChange={setMore}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>More</DialogTitle>
+            <DialogTitle>{t("nav.more")}</DialogTitle>
           </DialogHeader>
           <ul className="flex flex-col gap-1 text-sm">
             {canScan && (
               <li>
                 <Link href="/app/scans/new" onClick={() => setMore(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-2 font-medium hover:bg-surface-2">
-                  <Plus className="size-4" /> New scan
+                  <Plus className="size-4" /> {t("nav.newScan")}
                 </Link>
               </li>
             )}
-            {setup.map(({ label, href, icon: Icon, tour }) => (
+            {setup.map(({ key, href, icon: Icon, tour }) => (
               <li key={href}>
                 <Link
                   href={href}
@@ -84,12 +87,12 @@ export function MobileNav() {
                   aria-current={isActive(pathname, href) ? "page" : undefined}
                   className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                 >
-                  <Icon className="size-4" /> {label}
+                  <Icon className="size-4" /> {t(`nav.${key}`)}
                 </Link>
               </li>
             ))}
             <li className="mt-2 border-t border-border pt-3">
-              <div role="radiogroup" aria-label="Theme mode" className="grid grid-cols-3 gap-1 rounded-lg bg-surface-2 p-1">
+              <div role="radiogroup" aria-label={t("appearance.modeLabel")} className="grid grid-cols-3 gap-1 rounded-lg bg-surface-2 p-1">
                 {([["light", Sun], ["dark", Moon], ["system", Monitor]] as const).map(([m, Icon]) => (
                   <button
                     key={m}
@@ -97,12 +100,16 @@ export function MobileNav() {
                     role="radio"
                     aria-checked={pref.mode === m}
                     onClick={() => setMode(m)}
-                    className={cn("flex min-h-11 items-center justify-center gap-2 rounded-md text-xs capitalize", pref.mode === m ? "bg-brand-soft text-brand" : "text-muted-foreground")}
+                    className={cn("flex min-h-11 items-center justify-center gap-2 rounded-md text-xs", pref.mode === m ? "bg-brand-soft text-brand" : "text-muted-foreground")}
                   >
-                    <Icon className="size-4" aria-hidden /> {m}
+                    <Icon className="size-4" aria-hidden /> {t(`appearance.mode.${m}`)}
                   </button>
                 ))}
               </div>
+            </li>
+            <li className="mt-2 flex items-center justify-between border-t border-border pt-3">
+              <span className="text-xs text-muted-foreground">{t("language.label")}</span>
+              <LocaleSwitch />
             </li>
             <li className="mt-1 border-t border-border pt-2">
               <button
@@ -110,7 +117,7 @@ export function MobileNav() {
                 onClick={signOut}
                 className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
               >
-                <LogOut className="size-4" /> Sign out
+                <LogOut className="size-4" /> {t("nav.signOut")}
               </button>
               {error && <p role="alert" className="px-2 text-xs text-sev-critical">{error}</p>}
             </li>

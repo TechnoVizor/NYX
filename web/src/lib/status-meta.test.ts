@@ -5,10 +5,10 @@ import { findingStatuses } from "./types.ts";
 
 const scanAll = ["CREATED", "RUNNING", "PAUSED", "COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "PENDING", "SUCCEEDED", "TIMED_OUT"] as const;
 
-test("every scan and run status has a label, icon and tone", () => {
+test("every scan and run status has an icon and a tone", () => {
   for (const s of scanAll) {
     const m = scanStatusMeta[s];
-    assert.ok(m?.label && typeof m.icon === "object" && m.tone, s);
+    assert.ok(typeof m.icon === "object" && m.tone, s);
   }
 });
 
@@ -18,8 +18,8 @@ test("scan tones follow the spec", () => {
   assert.equal(scanStatusMeta.RUNNING.spin, true);
 });
 
-test("finding statuses keep all five, with their words and tones", () => {
-  assert.deepEqual(findingStatuses.map((s) => [findingStatusMeta[s].label, findingStatusMeta[s].tone]), [
-    ["Open", "blue"], ["Confirmed", "yellow"], ["False positive", "muted"], ["Accepted risk", "muted"], ["Fixed", "green"],
+test("finding statuses keep all five, with their tones", () => {
+  assert.deepEqual(findingStatuses.map((s) => [s, findingStatusMeta[s].tone]), [
+    ["open", "blue"], ["confirmed", "yellow"], ["false_positive", "muted"], ["accepted_risk", "muted"], ["fixed", "green"],
   ]);
 });

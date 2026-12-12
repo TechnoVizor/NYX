@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "motion/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { Box } from "@/components/tour/spotlight";
@@ -36,6 +37,7 @@ export function TourCard({
   onPrimary: () => void;
   onSkip: () => void;
 }) {
+  const t = useTranslations("tour");
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
@@ -86,7 +88,7 @@ export function TourCard({
       <Image src="/brand/nyx-portrait.webp" alt="" width={72} height={96} className="h-24 w-[72px] shrink-0 rounded-lg bg-surface-3 object-cover object-top" />
       <div className="flex min-w-0 flex-col gap-2">
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="flex gap-1" role="img" aria-label={`Step ${index} of 5`}>
+          <span className="flex gap-1" role="img" aria-label={t("step", { index })}>
             {[1, 2, 3, 4, 5].map((i) => <span key={i} className={i === index ? "h-1.5 w-4 rounded-full bg-brand" : i < index ? "size-1.5 rounded-full bg-muted-foreground" : "size-1.5 rounded-full bg-input"} />)}
           </span>
           {copy.name}
@@ -106,7 +108,7 @@ export function TourCard({
             onClick={onSkip}
             className="min-h-8 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            Skip tour
+            {t("skip")}
           </button>
         </div>
       </div>

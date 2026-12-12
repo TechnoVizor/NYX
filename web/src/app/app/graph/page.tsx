@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { PlaceholderPage } from "@/components/shared/placeholder-page";
 
-export const metadata: Metadata = { title: "Graph" };
+export const generateMetadata = titled("graph");
 
 export default function Page() {
-  return <PlaceholderPage phase="Arrives in Phase 5 — needs the entity graph in Memgraph." title="Graph" description="Temporal attack-surface graph." route="/app/graph" />;
+  return <PlaceholderPage id="graph" route="/app/graph" />;
 }

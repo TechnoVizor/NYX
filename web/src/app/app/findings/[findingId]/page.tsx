@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { FindingDetail } from "@/components/findings/finding-detail";
 
-export const metadata: Metadata = { title: "Finding" };
+export const generateMetadata = titled("finding");
 
 export default async function Page(props: PageProps<"/app/findings/[findingId]">) {
   const { findingId } = await props.params;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +11,9 @@ export const letters = [
 ];
 
 export function Logo({ href = "/", compact = false, className }: { href?: string; compact?: boolean; className?: string }) {
+  const t = useTranslations("nav");
   return (
-    <Link href={href} className={cn("nyx-logo flex items-center gap-2.5 rounded-md", className)} aria-label="NYX home">
+    <Link href={href} className={cn("nyx-logo flex items-center gap-2.5 rounded-md", className)} aria-label={t("homeAria")}>
       <span className={cn("block overflow-hidden", compact && "w-[31px]")}>
         <svg viewBox="0 0 1071 362" fill="currentColor" aria-hidden className="block h-6 w-auto max-w-none">
           {letters.map((d, i) => (

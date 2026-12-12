@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barSeries, barTotals, headline, metaLine, profileFor, ring, statCells } from "./home.ts";
+import { barSeries, barTotals, headline, profileFor, ring, statCells } from "./home.ts";
 import type { Dashboard } from "./types.ts";
 
 const zero = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
@@ -15,10 +15,9 @@ const dash = (over: Partial<Dashboard> = {}): Dashboard => ({
   recent_scans: [], top_assets: [], ...over,
 });
 
-test("headline", () => {
-  assert.deepEqual(headline(12), { lead: "12 issues need you.", tail: "Scan something new?" });
-  assert.equal(headline(1)?.lead, "1 issue needs you.");
-  assert.deepEqual(headline(0), { lead: "All clear.", tail: "Scan something new?" });
+test("headline carries the urgent count; the words come from messages", () => {
+  assert.deepEqual(headline(12), { urgent: 12 });
+  assert.deepEqual(headline(0), { urgent: 0 });
 });
 
 test("stat cells", () => {
@@ -47,13 +46,6 @@ test("ring shares", () => {
   assert.deepEqual(r.map((x) => x.severity), ["high", "medium", "low"]);
   assert.equal(r.reduce((a, x) => a + x.share, 0), 1);
   assert.deepEqual(ring(zero), []);
-});
-
-test("meta line", () => {
-  const now = new Date("2026-10-29T12:00:00Z");
-  assert.equal(metaLine(2, "2026-10-29T11:00:00Z", now), "Workspace · 2 targets · last scan 1 h ago");
-  assert.equal(metaLine(1, null, now), "Workspace · 1 target");
-  assert.equal(metaLine(0, null, now), "Workspace · no targets yet");
 });
 
 test("no headline until the numbers are in", () => assert.equal(headline(null), null));

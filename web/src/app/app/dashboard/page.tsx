@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { HomeView } from "@/components/home/home-view";
 
-export const metadata: Metadata = { title: "Home" };
+export const generateMetadata = titled("home");
 
 export default function Page() {
   return <HomeView />;

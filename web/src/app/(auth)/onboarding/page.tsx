@@ -1,17 +1,12 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { PlaceholderPage } from "@/components/shared/placeholder-page";
 
-export const metadata: Metadata = { title: "Onboarding" };
+export const generateMetadata = titled("onboarding");
 
 export default function OnboardingPage() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-16">
-      <PlaceholderPage
-        title="Onboarding"
-        description="Workspace, default profile, optional API credentials, scope confirmation, first scan."
-        route="/onboarding"
-        phase="Next small step after Phase 4a."
-      />
+      <PlaceholderPage id="onboarding" route="/onboarding" />
     </div>
   );
 }

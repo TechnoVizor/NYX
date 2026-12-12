@@ -1,0 +1,767 @@
+{
+  "meta": {
+    "onboarding": "Onboarding",
+    "assets": "Assets",
+    "auditLog": "Audit log",
+    "home": "Home",
+    "evidence": "Evidence",
+    "experiments": "Experiments",
+    "findings": "Findings",
+    "finding": "Finding",
+    "graph": "Graph",
+    "plugins": "Plugins",
+    "plugin": "Plugin",
+    "scanProfiles": "Scan profiles",
+    "reports": "Reports",
+    "newScan": "New scan",
+    "scans": "Scans",
+    "scanChanges": "Scan changes",
+    "scanEvidence": "Scan evidence",
+    "scanFindings": "Scan findings",
+    "scanGraph": "Scan graph",
+    "scanMetrics": "Scan metrics",
+    "scan": "Scan",
+    "scanReport": "Scan report",
+    "settingsAi": "Settings: AI",
+    "appearance": "Appearance",
+    "settingsCredentials": "Settings: Credentials",
+    "settingsResources": "Settings: Resources",
+    "settingsSystem": "Settings: System",
+    "settingsWorkspace": "Settings: Workspace",
+    "targets": "Targets",
+    "description": "NYX workspace: scans, findings, evidence."
+  },
+  "language": {
+    "label": "Language",
+    "hint": "The language of menus, screens and messages. Scan data (finding titles, CVE ids, plugin names, raw evidence) stays as the tools reported it."
+  },
+  "common": {
+    "close": "Close",
+    "loading": "Loading…",
+    "loadMore": "Load more",
+    "somethingWrong": "Something went wrong. Try again."
+  },
+  "role": {
+    "admin": "admin",
+    "analyst": "analyst",
+    "viewer": "viewer"
+  },
+  "severity": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "info": "Info"
+  },
+  "risk": {
+    "passive": "Passive",
+    "safe_active": "Sends requests",
+    "active": "Probes",
+    "intrusive": "Intrusive"
+  },
+  "targetType": {
+    "domain": "Domain",
+    "ip": "IP address",
+    "cidr": "IP range",
+    "url": "URL",
+    "service": "Host and port"
+  },
+  "status": {
+    "scan": {
+      "CREATED": "Queued",
+      "PENDING": "Queued",
+      "RUNNING": "Running",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "SUCCEEDED": "Succeeded",
+      "PARTIAL": "Partial",
+      "FAILED": "Failed",
+      "TIMED_OUT": "Timed out",
+      "CANCELLED": "Cancelled"
+    },
+    "finding": {
+      "open": "Open",
+      "confirmed": "Confirmed",
+      "false_positive": "False positive",
+      "accepted_risk": "Accepted risk",
+      "fixed": "Fixed"
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "targets": "Targets",
+    "scans": "Scans",
+    "findings": "Findings",
+    "assets": "Assets",
+    "profiles": "Scan profiles",
+    "plugins": "Plugins",
+    "settings": "Settings",
+    "group": {
+      "path": "Path",
+      "setup": "Setup"
+    },
+    "primary": "Primary",
+    "breadcrumb": "Breadcrumb",
+    "newScan": "New scan",
+    "more": "More",
+    "signOut": "Sign out",
+    "account": "Account: {email}",
+    "homeAria": "NYX home",
+    "urgentBadge": "{label}, {count} open critical or high",
+    "collapse": "Collapse",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "expandTip": "Expand sidebar · Ctrl B"
+  },
+  "crumbs": {
+    "newScan": "New scan"
+  },
+  "scanTabs": {
+    "label": "Scan sections",
+    "overview": "Overview",
+    "findings": "Findings",
+    "evidence": "Evidence",
+    "metrics": "Metrics"
+  },
+  "settingsTabs": {
+    "label": "Settings sections",
+    "appearance": "Appearance"
+  },
+  "topbar": {
+    "searchAria": "Search or run a command",
+    "search": "Search or run…",
+    "restartTour": "Restart the tour"
+  },
+  "statusBar": {
+    "progress": "{done}/{total} tools",
+    "failed": "Scan failed",
+    "idle": "Idle",
+    "urgent": "{count} open critical or high findings"
+  },
+  "palette": {
+    "title": "Command palette",
+    "description": "Search for a page or a command to run.",
+    "placeholder": "Search pages, scans, findings…",
+    "empty": "No results found.",
+    "actions": "Actions",
+    "theme": "Theme",
+    "themeNamed": "Theme: {name}",
+    "modeNamed": "Theme mode: {mode}"
+  },
+  "appearance": {
+    "modeTitle": "Mode",
+    "modeLabel": "Mode",
+    "mode": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "darkTheme": "Dark theme",
+    "lightTheme": "Light theme",
+    "activeNow": "Active now",
+    "usedWhen": "Used when your system is {kind}",
+    "systemKind": {
+      "dark": "dark",
+      "light": "light"
+    }
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "release": "Release 01",
+    "access": "Access",
+    "backToSite": "← Back to site",
+    "tabs": "Account",
+    "login": "Log in",
+    "signup": "Sign up",
+    "introSignup": "Create an account and I will map your first attack surface in a few minutes.",
+    "introLogin": "Welcome back. I kept your workspace exactly where your last scan left off.",
+    "email": "Email",
+    "emailPlaceholder": "you@company.com",
+    "password": "Password",
+    "passwordPlaceholder": "Your password",
+    "passwordPlaceholderNew": "At least 10 characters",
+    "repeatPassword": "Repeat password",
+    "repeatPlaceholder": "Repeat your password",
+    "show": "Show",
+    "hide": "Hide",
+    "busy": "One moment…",
+    "createAccount": "Create account",
+    "consent": "By continuing you confirm you will only scan targets you are authorized to test, and agree to the <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
+    "haveAccount": "Already have an account?",
+    "newHere": "New to NYX?",
+    "loginLink": "Log in →",
+    "createLink": "Create account →",
+    "strength": {
+      "weak": "Weak",
+      "fair": "Fair",
+      "good": "Good",
+      "strong": "Strong"
+    },
+    "errors": {
+      "email": "Enter a valid work email address.",
+      "password": "Enter your password.",
+      "passwordShort": "Use at least 10 characters.",
+      "repeat": "Repeat your password.",
+      "mismatch": "Passwords do not match.",
+      "generic": "Something went wrong. Try again."
+    },
+    "posterLogin": "Exposure / Defense",
+    "posterSignup": "Release 01 — NYX 2026",
+    "photoCredit": "Photo: NYX Studio",
+    "scanOnlyOwn": "Scan only what you own"
+  },
+  "tour": {
+    "step": "Step {index} of 5",
+    "skip": "Skip tour",
+    "showMe": "Show me",
+    "next": "Next",
+    "gotIt": "Got it",
+    "finish": "Finish",
+    "watchScan": "Watch the scan",
+    "runAgain": "Run again",
+    "openFirst": "Open {page} first.",
+    "openOne": "Open one of them.",
+    "names": {
+      "hello": "Hello",
+      "targets": "Targets",
+      "scan": "Scan",
+      "findings": "Findings",
+      "review": "Review"
+    },
+    "welcome": {
+      "default": {
+        "title": "Hi, I'm NYX.",
+        "body": "I map what your domains show to the internet. A few quick steps, on the real screens."
+      }
+    },
+    "target": {
+      "default": {
+        "title": "First, something you're allowed to test",
+        "body": "I scan only what is on this list. Add your domain. No domain? If the lab runs, use nyx-lab.test."
+      },
+      "done": {
+        "title": "Your targets",
+        "body": "I scan only what is on this list. Add more any time."
+      },
+      "waiting-admin": {
+        "title": "Waiting for a target",
+        "body": "Admins add targets. I continue once there is one."
+      }
+    },
+    "scan": {
+      "default": {
+        "title": "Now let me look",
+        "body": "Type your target, press Start scan."
+      },
+      "done": {
+        "title": "Every scan lives here",
+        "body": "Each run, its tools and how it ended. Start a new one from Home."
+      },
+      "scan-running": {
+        "title": "Scanning",
+        "body": "A few minutes. Go anywhere; I pick up when it is done."
+      },
+      "scan-failed": {
+        "title": "That scan didn't finish",
+        "body": "Check the target and run it again.",
+        "stopped": "It stopped before any plugin succeeded."
+      }
+    },
+    "findings": {
+      "no-findings": {
+        "title": "Nothing to report",
+        "body": "No issues. Want to see one? Scan testbed.nyx-lab.test if the lab runs."
+      },
+      "default": {
+        "title": "What I found",
+        "body": "One row per issue, across all scans. Open one for its evidence."
+      }
+    },
+    "review": {
+      "done": {
+        "title": "Reviews stick",
+        "body": "Confirmed, false positive, accepted risk or fixed: kept across rescans."
+      },
+      "default": {
+        "title": "Your call",
+        "body": "Confirmed, false positive, accepted risk or fixed: your call, kept across rescans."
+      }
+    }
+  },
+  "home": {
+    "title": "Home",
+    "loading": "Loading…",
+    "tryAgain": "Try again",
+    "workspace": "Workspace",
+    "targets": "{count, plural, =0 {no targets yet} one {# target} other {# targets}}",
+    "lastScan": "last scan {when}",
+    "urgent": "{count, plural, one {# issue needs you.} other {# issues need you.}}",
+    "allClear": "All clear.",
+    "scanSomething": "Scan something new?",
+    "numbersFailed": "The numbers did not load: {message}",
+    "glance": "At a glance",
+    "stat": {
+      "urgent": "Critical + high",
+      "open": "Open findings",
+      "assets": "Assets",
+      "new": "New findings this week"
+    },
+    "bars": {
+      "title": "Findings · 30 days",
+      "new": "{count} new",
+      "aria": "{count} findings first seen in the last 30 days",
+      "unknown": "unspecified"
+    },
+    "ring": {
+      "title": "Open by severity",
+      "aria": "{count} open findings",
+      "open": "open"
+    },
+    "viewAll": "View all",
+    "recentScans": "Recent scans",
+    "riskiest": "Riskiest assets",
+    "noRisky": "No open findings on any asset.",
+    "steps": {
+      "title": "Your next step",
+      "subtitle": "Four steps to your first reviewed finding.",
+      "next": "Next:",
+      "label": {
+        "account": "Account created",
+        "target": "Add a target you're allowed to test",
+        "scan": "Run your first scan",
+        "review": "Review what I found"
+      },
+      "addTarget": "Add a target",
+      "waitAdmin": "An admin adds targets; then you can scan them.",
+      "startScan": "Start a scan",
+      "running": "Your scan is running.",
+      "watch": "Watch it",
+      "failed": "That scan didn't finish.",
+      "runAgain": "Run again",
+      "openFindings": "Open findings",
+      "allDone": "You're set up: a target, a scan and a review are in place.",
+      "show": "Show steps",
+      "hide": "Hide steps",
+      "srDone": "(done)",
+      "srCurrent": "(current step)",
+      "srTodo": "(to do)",
+      "viewer": "You can read everything; admins and analysts run scans."
+    }
+  },
+  "quickScan": {
+    "placeholder": "Domain, IP or URL",
+    "target": "Target",
+    "profile": "Scan profile",
+    "tools": "{count, plural, one {# tool} other {# tools}}",
+    "start": "Start scan",
+    "starting": "Starting…",
+    "generic": "Something went wrong. Try again.",
+    "notTargetYet": "<code>{value}</code> is not a target yet.",
+    "whoAllowed": "Who allowed it",
+    "whoPlaceholder": "e.g. My own domain",
+    "activeTitle": "Lets plugins send traffic to the target, not only read public sources",
+    "active": "Active scanning",
+    "sendsTraffic": "sends traffic",
+    "passiveNote": "Passive only: the scan ends partial.",
+    "addAndScan": "Add and scan",
+    "notTarget": "<code>{value}</code> is not a target. Admins add them in <link>Targets</link>."
+  },
+  "targets": {
+    "info": "I scan only what is on this list. A domain includes its subdomains."
+  },
+  "scope": {
+    "loading": "Loading…",
+    "empty": "No targets yet. Until there is one, I refuse every scan.",
+    "kind": {
+      "domain": "Domain",
+      "cidr": "IP range",
+      "cidrOption": "IP or range"
+    },
+    "kindLabel": "Kind",
+    "activeBadge": "Active",
+    "passiveBadge": "Passive",
+    "confirm": "Stop scanning it?",
+    "remove": "Remove",
+    "keep": "Keep",
+    "removeNamed": "Remove {value}",
+    "addTitle": "Add a target",
+    "value": "Value",
+    "whoAllowed": "Who allowed it",
+    "whoPlaceholder": "e.g. My own domain",
+    "activeTitle": "Lets plugins send traffic to the target, not only read public sources",
+    "active": "Active scanning",
+    "sendsTraffic": "sends traffic",
+    "add": "Add to scope",
+    "generic": "Something went wrong. Try again.",
+    "removeFailed": "Could not remove it."
+  },
+  "scans": {
+    "loading": "Loading scans…",
+    "empty": "No scans yet.",
+    "startOne": "Start one",
+    "col": {
+      "target": "Target",
+      "status": "Status",
+      "tools": "Tools",
+      "started": "Started",
+      "took": "Took"
+    }
+  },
+  "newScan": {
+    "target": "Target",
+    "targetType": "Target type",
+    "profile": "Profile",
+    "byHand": "Choose plugins by hand",
+    "plugins": "Plugins",
+    "noRunnable": "No runnable plugins. Build the images and enable at least one.",
+    "depth": "Depth",
+    "depth1": "1 · only the target",
+    "depth2": "2 · the target and what it reveals",
+    "depth3": "3 · one more hop",
+    "start": "Start scan",
+    "starting": "Starting…",
+    "generic": "Something went wrong. Try again."
+  },
+  "scan": {
+    "title": "Scan",
+    "loading": "Loading the scan…",
+    "copyId": "Copy scan id",
+    "generic": "Something went wrong.",
+    "resume": "Resume",
+    "pause": "Pause",
+    "cancel": "Cancel",
+    "followed": "Targets followed",
+    "outOfScope": "Out of scope",
+    "runs": "Runs",
+    "events": "{count, plural, one {# event} other {# events}}",
+    "findings": "Findings",
+    "noneYet": "none yet",
+    "openList": "Open the list",
+    "runsTitle": "Runs",
+    "targetsCount": "{count, plural, one {# target} other {# targets}}",
+    "attempt": "attempt {n}",
+    "noRuns": "No runs yet.",
+    "targetsTitle": "Targets",
+    "depth": "depth {n}",
+    "metrics": {
+      "loading": "Loading…",
+      "runs": "Plugin runs",
+      "containerSeconds": "Container seconds",
+      "followed": "Targets followed",
+      "refused": "Targets refused (out of scope)",
+      "events": "Events"
+    },
+    "eventsTitle": "Events"
+  },
+  "findings": {
+    "status": "Status",
+    "statusActive": "Open and confirmed",
+    "statusAll": "Every status",
+    "plugin": "Plugin",
+    "pluginAll": "Every plugin",
+    "search": "Search title, template, URL",
+    "searchAria": "Search",
+    "count": "{count, plural, one {# finding} other {# findings}}",
+    "loading": "Loading findings…",
+    "noMatch": "No findings match.",
+    "clearFilters": "Clear filters",
+    "empty": "No open findings.",
+    "emptyScan": "No open findings from this scan.",
+    "col": {
+      "severity": "Severity",
+      "finding": "Finding",
+      "where": "Where",
+      "plugin": "Plugin",
+      "status": "Status",
+      "lastSeen": "Last seen"
+    },
+    "unverified": "unverified",
+    "unverifiedTitle": "No stored plugin output backs it"
+  },
+  "finding": {
+    "loading": "Loading the finding…",
+    "unverified": "Unverified inference",
+    "on": "On",
+    "firstSeen": "first seen",
+    "lastSeen": "last seen",
+    "whatItIs": "What it is",
+    "references": "References",
+    "extracted": "Extracted",
+    "mask": "Mask values",
+    "show": "Show values",
+    "rawWarning": "Raw values. They can be live secrets.",
+    "maskedWarning": "Masked: these can be live secrets.",
+    "maskedViewer": "Masked: these can be live secrets. Analysts and admins can show them.",
+    "reproduce": "Reproduce",
+    "copyCommand": "Copy the command",
+    "evidence": "Evidence",
+    "unverifiedNote": "Unverified inference: no stored plugin output backs this finding yet. It was reported before evidence was kept, or the evidence store was down.",
+    "line": "line {n}",
+    "review": "Review",
+    "lastChanged": "Last changed",
+    "status": "Status",
+    "notePlaceholder": "Why (optional)",
+    "note": "Note",
+    "saving": "Saving…",
+    "save": "Save review",
+    "saved": "Saved.",
+    "viewerNote": "Viewers can't change the review.",
+    "seenIn": "{count, plural, one {Seen in # scan} other {Seen in # scans}}",
+    "scanAt": "Scan,",
+    "rawEvent": "Raw event"
+  },
+  "evidence": {
+    "loading": "Loading the evidence…",
+    "loadingList": "Loading evidence…",
+    "title": "Evidence",
+    "copyHash": "Copy the hash",
+    "stored": "Stored",
+    "sourcePlugin": "Source plugin",
+    "imageDigest": "Image digest",
+    "targets": "Targets",
+    "run": "Run",
+    "exitCode": "exit {code}",
+    "object": "Object",
+    "scan": "Scan",
+    "openScanEvidence": "Open the scan's evidence",
+    "backs": "{count, plural, one {Backs # finding} other {Backs # findings}}",
+    "line": "line {n}",
+    "rawOutput": "Raw output",
+    "masked": "{count, plural, one {# secret masked.} other {# secrets masked.}} The stored object keeps the raw bytes; the hash covers them.",
+    "noSecrets": "No secrets recognised.",
+    "truncated": "Showing the first 1 MB.",
+    "emptyLive": "No plugin run has finished yet.",
+    "emptyDone": "No plugin run of this scan left output to keep.",
+    "intro": "Raw plugin output, stored once by its SHA-256. Findings link to the line that reported them. {count, plural, one {# item} other {# items}}.",
+    "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+    "col": {
+      "plugin": "Plugin",
+      "targets": "Targets",
+      "size": "Size",
+      "findings": "Findings"
+    },
+    "hasSecrets": "Contains secrets, masked when shown"
+  },
+  "assets": {
+    "kind": {
+      "label": "Kind",
+      "all": "Every kind",
+      "http_service": "Web service",
+      "subdomain": "Subdomain",
+      "domain": "Domain",
+      "ip": "IP address",
+      "port": "Port",
+      "certificate": "Certificate",
+      "endpoint": "Endpoint"
+    },
+    "search": "Search",
+    "searchAria": "Search assets",
+    "count": "{count, plural, one {# asset} other {# assets}}",
+    "loading": "Loading assets…",
+    "noMatch": "No assets match.",
+    "clearFilters": "Clear filters",
+    "empty": "No assets yet. A scan fills this list.",
+    "col": {
+      "asset": "Asset",
+      "details": "Details",
+      "openFindings": "Open findings",
+      "firstSeen": "First seen",
+      "lastSeen": "Last seen"
+    },
+    "expires": "expires {date}",
+    "loadingOne": "Loading…",
+    "firstSeen": "first seen",
+    "lastSeen": "last seen",
+    "findings": "Findings",
+    "noFindings": "None.",
+    "scans": "Scans",
+    "noScans": "No scans recorded."
+  },
+  "plugins": {
+    "loading": "Loading the registry…",
+    "empty": "No plugins registered. Check the API logs for skipped manifests.",
+    "verified": "Verified",
+    "imageMissing": "Image missing",
+    "enable": "Enable {name}",
+    "on": "On",
+    "off": "Off",
+    "loadingOne": "Loading…",
+    "none": "No such plugin.",
+    "accepts": "Accepts",
+    "produces": "Produces",
+    "limits": "Limits",
+    "limitsValue": "{cpu} CPU · {memory} MB · {timeout} s · {rate} req/s",
+    "network": "Network",
+    "image": "Image",
+    "missing": "missing",
+    "disabled": "This plugin is disabled.",
+    "recentRuns": "Recent runs",
+    "events": "{count, plural, one {# event} other {# events}}"
+  },
+  "runPanel": {
+    "title": "Run against one target",
+    "scopeOnly": "Only targets in scope.",
+    "activeNote": "This plugin touches the target, so its scope entry must allow active scanning.",
+    "targetType": "Target type",
+    "target": "Target",
+    "run": "Run",
+    "starting": "Starting…",
+    "generic": "Something went wrong. Try again.",
+    "events": "{count, plural, one {# event} other {# events}}",
+    "invalid": "invalid"
+  },
+  "profiles": {
+    "builtinName": {
+      "Quick": "Quick",
+      "Balanced": "Balanced"
+    },
+    "new": "New profile",
+    "newTitle": "New profile",
+    "editTitle": "Edit profile",
+    "builtin": "Built-in, read-only",
+    "depthTitle": "How many hops from the target I follow",
+    "depth": "depth {n}",
+    "unavailable": "Not runnable now: {plugins} is disabled or not built.",
+    "scanWith": "Scan with this profile",
+    "duplicate": "Duplicate",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Delete the profile \"{name}\"? Scans that used it keep their settings.",
+    "generic": "Something went wrong.",
+    "name": "Name",
+    "description": "Description",
+    "plugins": "Plugins",
+    "notRunnable": "not runnable now",
+    "save": "Save profile",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "copyName": "{name} copy",
+    "pluginSettings": "{name} settings",
+    "commaSeparated": "{name} (comma-separated)",
+    "settingsJson": "Settings as JSON"
+  },
+  "placeholder": {
+    "notBuilt": "Not built yet",
+    "onboarding": {
+      "title": "Onboarding",
+      "description": "Workspace, default profile, optional API credentials, scope confirmation, first scan.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Who ran what, against which scope.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "experiments": {
+      "title": "Experiments",
+      "description": "Compare fixed and adaptive orchestration, and graph backends.",
+      "phase": "Arrives in Phase 9 — reproducible runs against the lab testbed."
+    },
+    "graph": {
+      "title": "Graph",
+      "description": "Temporal attack-surface graph.",
+      "phase": "Arrives in Phase 5 — needs the entity graph in Memgraph."
+    },
+    "reports": {
+      "title": "Reports",
+      "description": "Generated scan reports.",
+      "phase": "Arrives in Phase 8 — reports build on diff and risk."
+    },
+    "settingsAi": {
+      "title": "Settings: AI",
+      "description": "Workspace configuration.",
+      "phase": "Arrives in Phase 7 — needs the AI gateway."
+    },
+    "settingsCredentials": {
+      "title": "Settings: Credentials",
+      "description": "Workspace configuration.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "settingsResources": {
+      "title": "Settings: Resources",
+      "description": "Workspace configuration.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "settingsSystem": {
+      "title": "Settings: System",
+      "description": "Workspace configuration.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "settingsWorkspace": {
+      "title": "Settings: Workspace",
+      "description": "Workspace configuration.",
+      "phase": "Next small step after Phase 4a."
+    },
+    "scanChanges": {
+      "title": "Scan changes {subject}",
+      "phase": "Arrives in Phase 8 — needs scan-to-scan diff."
+    },
+    "scanGraph": {
+      "title": "Scan graph {subject}",
+      "phase": "Arrives in Phase 5 — needs the entity graph in Memgraph."
+    },
+    "scanReport": {
+      "title": "Scan report {subject}",
+      "phase": "Arrives in Phase 8 — reports build on diff and risk."
+    }
+  },
+  "api": {
+    "unreachable": "I can't reach the server. Try again.",
+    "requestFailed": "Request failed.",
+    "checkForm": "Check the form.",
+    "notSignedIn": "Not signed in.",
+    "roleDenied": "Your role can't do this.",
+    "wrongLogin": "Wrong email or password.",
+    "signupClosed": "Sign-up is closed. Ask an admin for an account.",
+    "accountExists": "An account with this email already exists.",
+    "validEmail": "Enter a valid email address.",
+    "noAsset": "No such asset.",
+    "noEvidence": "No such evidence.",
+    "noFinding": "No such finding.",
+    "noPlugin": "No such plugin.",
+    "noProfile": "No such profile.",
+    "noRun": "No such run.",
+    "noScan": "No such scan.",
+    "noScope": "No such scope entry.",
+    "pluginDisabled": "{name} is disabled.",
+    "imageMissing": "{name}'s image is missing. Build it with: docker compose --profile plugins build",
+    "notAccepted": "{name} does not accept {type} targets.",
+    "cantRun": "{name} can't run: it is disabled or its image is missing.",
+    "profileExists": "A profile named {name} already exists.",
+    "unknownPlugin": "Unknown plugin {plugin}.",
+    "builtinReadOnly": "Built-in profiles are read-only.",
+    "profilePluginUnavailable": "{plugin} in this profile is not available.",
+    "configNotSelected": "Config for {plugin}, which is not selected.",
+    "pluginConfig": "{plugin} config: {detail}",
+    "selectPlugin": "Select at least one plugin.",
+    "unknownFilter": "Unknown {what}: {value}.",
+    "scanFinished": "The scan has finished.",
+    "engineUnavailable": "Scan engine unavailable.",
+    "dbUnreachable": "Database unreachable.",
+    "stoppedAtTargets": "Stopped at {count} targets.",
+    "cancelledBeforeStart": "Cancelled before it started.",
+    "cancelled": "Cancelled.",
+    "noPluginAccepts": "No selected plugin accepts this target.",
+    "noRunSucceeded": "No plugin run succeeded.",
+    "tooMuchOutput": "Too much output: stopped after {count} events.",
+    "couldNotStore": "Could not store the plugin's output.",
+    "runnerNoResult": "Runner ended without a result.",
+    "timeLimit": "Stopped at the plugin's time limit.",
+    "evidenceStoreDown": "The evidence store is unreachable, so the content can't be shown right now.",
+    "intrusiveDisabled": "Intrusive plugins are disabled in this version of NYX.",
+    "passiveOnly": "{target} is in scope for passive plugins only. Allow active scanning on its scope entry first.",
+    "notInScope": "{target} is not in scope.",
+    "alreadyInScope": "{target} is already in scope.",
+    "sayWhoAllowed": "Say who allowed this target and on what basis.",
+    "notDomain": "{value} is not a domain name.",
+    "noWildcard": "Write example.com, not *.example.com: a domain entry already covers its subdomains.",
+    "notIpOrCidr": "{value} is not an IP address or CIDR range.",
+    "tooWide": "{net} is too wide. Use /{prefix} or narrower.",
+    "unknownScopeKind": "Unknown scope kind {kind}.",
+    "notHostPort": "{value} is not host:port.",
+    "badChars": "Targets cannot contain spaces, line breaks or control characters.",
+    "urlRefused": "URLs with @ or backslashes are refused: they can point somewhere other than they look.",
+    "noHost": "{value} has no host.",
+    "unknownTargetType": "Unknown target type {type}."
+  }
+}

@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { usePlugin } from "@/lib/api/hooks";
@@ -14,6 +15,7 @@ const kind = (s: JsonSchema) =>
 
 /** One plugin's settings, generated from its manifest's config_schema. */
 export function ConfigFields({ pluginId, value, onChange }: { pluginId: string; value: Value; onChange: (v: Value) => void }) {
+  const t = useTranslations("profiles");
   const { data: plugin } = usePlugin(pluginId);
   const props = plugin?.manifest.config_schema?.properties ?? {};
   const names = Object.keys(props);
@@ -25,7 +27,7 @@ export function ConfigFields({ pluginId, value, onChange }: { pluginId: string; 
   };
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <legend className="px-1 text-xs font-semibold">{plugin.name} settings</legend>
+      <legend className="px-1 text-xs font-semibold">{t("pluginSettings", { name: plugin.name })}</legend>
       {names.some((n) => kind(props[n]) === "json")
         ? <JsonField value={value} onChange={onChange} />
         : names.map((n) => <Field key={n} name={n} schema={props[n]} value={value[n]} onChange={(v) => set(n, v)} />)}
@@ -34,6 +36,7 @@ export function ConfigFields({ pluginId, value, onChange }: { pluginId: string; 
 }
 
 function Field({ name, schema, value, onChange }: { name: string; schema: JsonSchema; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useTranslations("profiles");
   const current = (Array.isArray(value) ? value : Array.isArray(schema.default) ? schema.default : []).map(String);
   if (kind(schema) === "choices") {
     const options = (schema.items?.enum ?? []).map(String);
@@ -52,7 +55,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: JsonSc
   }
   return (
     <label className="flex flex-col gap-1.5 text-sm">
-      <span className="text-xs text-muted-foreground">{name} (comma-separated)</span>
+      <span className="text-xs text-muted-foreground">{t("commaSeparated", { name })}</span>
       <Input defaultValue={current.join(", ")} onChange={(e) => {
         const items = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
         onChange(items.length ? items : undefined);
@@ -62,10 +65,11 @@ function Field({ name, schema, value, onChange }: { name: string; schema: JsonSc
 }
 
 function JsonField({ value, onChange }: { value: Value; onChange: (v: Value) => void }) {
+  const t = useTranslations("profiles");
   const [text, setText] = useState(JSON.stringify(value, null, 2));
   const [bad, setBad] = useState(false);
   return (
-    <Textarea value={text} aria-invalid={bad} aria-label="Settings as JSON" className="font-mono text-xs" onChange={(e) => {
+    <Textarea value={text} aria-invalid={bad} aria-label={t("settingsJson")} className="font-mono text-xs" onChange={(e) => {
       setText(e.target.value);
       try { onChange(JSON.parse(e.target.value || "{}")); setBad(false); } catch { setBad(true); }
     }} />

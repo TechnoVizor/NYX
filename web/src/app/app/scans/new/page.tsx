@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shared/page-header";
 import { NewScanForm } from "@/components/scans/new-scan-form";
 
-export const metadata: Metadata = { title: "New Scan" };
+export const generateMetadata = titled("newScan");
 
 export default async function Page(props: PageProps<"/app/scans/new">) {
-  const { profile } = await props.searchParams;
+  const [t, { profile }] = [await getTranslations("crumbs"), await props.searchParams];
   return (
     <>
-      <PageHeader title="New scan" />
+      <PageHeader title={t("newScan")} />
       <NewScanForm initialProfile={typeof profile === "string" ? profile : undefined} />
     </>
   );

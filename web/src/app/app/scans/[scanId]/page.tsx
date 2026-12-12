@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { ScanOverview } from "@/components/scans/scan-overview";
 
-export const metadata: Metadata = { title: "Scan" };
+export const generateMetadata = titled("scan");
 
 export default async function Page(props: PageProps<"/app/scans/[scanId]">) {
   const { scanId } = await props.params;

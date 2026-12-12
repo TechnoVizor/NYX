@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { PlaceholderPage } from "@/components/shared/placeholder-page";
 
-export const metadata: Metadata = { title: "Settings: Workspace" };
+export const generateMetadata = titled("settingsWorkspace");
 
 export default function Page() {
-  return <PlaceholderPage phase="Next small step after Phase 4a." title="Settings: Workspace" description="Workspace configuration." route="/app/settings/workspace" />;
+  return <PlaceholderPage id="settingsWorkspace" route="/app/settings/workspace" />;
 }

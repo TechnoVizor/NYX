@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { Severity } from "@/lib/types";
 
@@ -10,5 +11,6 @@ const tone: Record<Severity, string> = {
 };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
-  return <span className={cn("inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs capitalize whitespace-nowrap", tone[severity])}><span className="size-1.5 rounded-full bg-current" aria-hidden />{severity}</span>;
+  const t = useTranslations("severity");
+  return <span className={cn("inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs whitespace-nowrap", tone[severity])}><span className="size-1.5 rounded-full bg-current" aria-hidden />{t(severity)}</span>;
 }

@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, Boxes, Flame, type LucideIcon, ShieldAlert, Sparkles } from "lucide-react";
 import { SeverityBadge } from "@/components/findings/severity-badge";
+import { useStatusName } from "@/components/scans/scan-status";
 import { PluginTiles } from "@/components/shared/plugin-tile";
 import { Time } from "@/components/shared/time";
+import { monthDay, number } from "@/lib/format";
 import { barSeries, barTotals, ring, statCells, type StatCell } from "@/lib/home";
 import { scanStatusMeta, toneText } from "@/lib/status-meta";
 import type { Dashboard, Severity } from "@/lib/types";
@@ -31,8 +34,10 @@ const cellLook: Record<StatCell["key"], { icon: LucideIcon; tone: string }> = {
 };
 
 function StatStrip({ d }: { d: Dashboard }) {
+  const t = useTranslations("home");
+  const locale = useLocale();
   return (
-    <section aria-label="At a glance" className={cn(panel, "grid grid-cols-2 lg:grid-cols-4")}>
+    <section aria-label={t("glance")} className={cn(panel, "grid grid-cols-2 lg:grid-cols-4")}>
       {statCells(d).map((c, i) => {
         const { icon: Icon, tone } = cellLook[c.key];
         return (
@@ -46,9 +51,9 @@ function StatStrip({ d }: { d: Dashboard }) {
             )}
           >
             <Icon className={cn("size-4", tone)} aria-hidden />
-            <span className="font-mono text-4xl leading-none font-medium tracking-tight">{c.value}</span>
+            <span className="font-mono text-4xl leading-none font-medium tracking-tight">{number(c.value, locale)}</span>
             <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-              {c.label}
+              {t(`stat.${c.key}`)}
               {c.delta !== undefined && <span className="rounded bg-sev-low-soft px-1.5 font-mono text-xs text-sev-low">+{c.delta}</span>}
             </span>
           </Link>
@@ -59,6 +64,9 @@ function StatStrip({ d }: { d: Dashboard }) {
 }
 
 function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
+  const t = useTranslations("home");
+  const ts = useTranslations("severity");
+  const locale = useLocale();
   const { bars, max } = barSeries(days);
   const drawn = barTotals(days);
   const W = 600, H = 170, base = H - 22, top = 8, slot = W / bars.length, bw = Math.max(4, slot - 6);
@@ -66,10 +74,10 @@ function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
   return (
     <section className={cn(panel, "p-5 lg:p-6")}>
       <div className="flex items-baseline gap-3">
-        <h2 className="text-[15px] font-semibold">Findings · 30 days</h2>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">{total} new</span>
+        <h2 className="text-[15px] font-semibold">{t("bars.title")}</h2>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{t("bars.new", { count: total })}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 h-44 w-full" role="img" aria-label={`${total} findings first seen in the last 30 days`} preserveAspectRatio="none">
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 h-44 w-full" role="img" aria-label={t("bars.aria", { count: total })} preserveAspectRatio="none">
         {[0, 1, 2, 3].map((g) => <line key={g} x1={0} x2={W} y1={base - (g / 3) * (base - top)} y2={base - (g / 3) * (base - top)} className="stroke-border" vectorEffect="non-scaling-stroke" />)}
         {bars.map((b, i) => {
           const x = i * slot + (slot - bw) / 2;
@@ -77,7 +85,7 @@ function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
           let y = base;
           return (
             <g key={b.date}>
-              <title>{`${b.date}: ${b.segments.map((s) => `${s.value} ${s.severity}`).join(", ")}`}</title>
+              <title>{`${monthDay(b.date, locale)}: ${b.segments.map((s) => `${s.value} ${s.severity === "unknown" ? t("bars.unknown") : ts(s.severity)}`).join(", ")}`}</title>
               {b.segments.map((s) => {
                 const h = (s.value / max) * (base - top);
                 y -= h;
@@ -88,14 +96,14 @@ function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
         })}
       </svg>
       <div className="mt-2 flex justify-between font-mono text-xs text-muted-foreground">
-        <span>{days[0]?.date.slice(5)}</span>
-        <span>{days.at(-1)?.date.slice(5)}</span>
+        <span>{days[0] && monthDay(days[0].date, locale)}</span>
+        <span>{days.at(-1) && monthDay(days.at(-1)!.date, locale)}</span>
       </div>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         {(["critical", "high", "medium", "low", "info"] as const).filter((s) => drawn[s]).map((s) => (
           <li key={s} className="flex items-center gap-1.5">
             <span className={cn("size-2 rounded-full", dot[s])} aria-hidden />
-            <span className="capitalize">{s}</span>
+            <span>{ts(s)}</span>
             <span className="font-mono text-foreground">{drawn[s]}</span>
           </li>
         ))}
@@ -105,26 +113,28 @@ function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
 }
 
 function SeverityRing({ open, total }: { open: Dashboard["open_by_severity"]; total: number }) {
+  const t = useTranslations("home");
+  const ts = useTranslations("severity");
   const parts = ring(open);
   const r = 48, c = 2 * Math.PI * r;
   const starts = parts.map((_, i) => parts.slice(0, i).reduce((n, p) => n + p.share * c, 0));
   return (
     <section className={cn(panel, "flex flex-col p-5 lg:p-6")}>
-      <h2 className="text-[15px] font-semibold">Open by severity</h2>
-      <svg viewBox="0 0 120 120" className="mx-auto my-5 size-40" role="img" aria-label={`${total} open findings`}>
+      <h2 className="text-[15px] font-semibold">{t("ring.title")}</h2>
+      <svg viewBox="0 0 120 120" className="mx-auto my-5 size-40" role="img" aria-label={t("ring.aria", { count: total })}>
         <circle cx={60} cy={60} r={r} fill="none" strokeWidth={12} className="stroke-surface-3" />
         {parts.map((p, i) => (
           <circle key={p.severity} cx={60} cy={60} r={r} fill="none" strokeWidth={12} className={stroke[p.severity]}
             strokeDasharray={`${Math.max(p.share * c - (parts.length > 1 ? 3 : 0), 0.5)} ${c}`} strokeDashoffset={-starts[i]} transform="rotate(-90 60 60)" />
         ))}
         <text x={60} y={60} textAnchor="middle" className="fill-foreground font-mono text-[26px] font-medium">{total}</text>
-        <text x={60} y={78} textAnchor="middle" className="fill-muted-foreground text-[12px]">open</text>
+        <text x={60} y={78} textAnchor="middle" className="fill-muted-foreground text-[12px]">{t("ring.open")}</text>
       </svg>
       <ul className="mt-auto grid grid-cols-2 gap-2 text-[13px] text-muted-foreground">
         {(["critical", "high", "medium", "low"] as const).map((s) => (
           <li key={s} className="flex items-center gap-1.5">
             <span className={cn("size-2 rounded-full", dot[s])} aria-hidden />
-            <span className="capitalize">{s}</span>
+            <span>{ts(s)}</span>
             <span className="font-mono text-foreground">{open[s]}</span>
           </li>
         ))}
@@ -134,12 +144,13 @@ function SeverityRing({ open, total }: { open: Dashboard["open_by_severity"]; to
 }
 
 function ListPanel({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
+  const t = useTranslations("home");
   return (
     <section className={cn(panel, "min-w-0")}>
       <div className="flex items-center px-5 py-4">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         <Link href={href} className="ml-auto flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
-          View all <ArrowRight className="size-3.5" aria-hidden />
+          {t("viewAll")} <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
       <ul>{children}</ul>
@@ -150,8 +161,10 @@ function ListPanel({ title, href, children }: { title: string; href: string; chi
 const row = "flex min-w-0 items-center gap-3 border-t border-border px-5 py-3 text-[13px]";
 
 function RecentScans({ scans }: { scans: Dashboard["recent_scans"] }) {
+  const t = useTranslations("home");
+  const statusName = useStatusName();
   return (
-    <ListPanel title="Recent scans" href="/app/scans">
+    <ListPanel title={t("recentScans")} href="/app/scans">
       {scans.map((s) => {
         const m = scanStatusMeta[s.status];
         return (
@@ -159,7 +172,7 @@ function RecentScans({ scans }: { scans: Dashboard["recent_scans"] }) {
             <Link href={`/app/scans/${s.id}`} className={cn(row, "hover:bg-surface-3")}>
               <span className={cn("size-2 shrink-0 rounded-full", toneDot[m.tone], m.spin && "animate-pulse-dot")} aria-hidden />
               <span className="min-w-0 truncate font-medium">{s.root_target.value}</span>
-              <span className={cn("shrink-0 text-xs", toneText[m.tone])}>{m.label}</span>
+              <span className={cn("shrink-0 text-xs", toneText[m.tone])}>{statusName(s.status)}</span>
               <span className="ml-auto shrink-0 max-sm:hidden"><PluginTiles ids={s.plugin_ids} /></span>
               <span className="shrink-0 text-right font-mono text-xs whitespace-nowrap text-muted-foreground"><Time iso={s.created_at} /></span>
             </Link>
@@ -171,9 +184,10 @@ function RecentScans({ scans }: { scans: Dashboard["recent_scans"] }) {
 }
 
 function RiskiestAssets({ assets }: { assets: Dashboard["top_assets"] }) {
+  const t = useTranslations("home");
   const most = Math.max(1, ...assets.map((a) => a.open_findings));
   return (
-    <ListPanel title="Riskiest assets" href="/app/assets">
+    <ListPanel title={t("riskiest")} href="/app/assets">
       {assets.map((a) => (
         <li key={a.id}>
           <Link href={`/app/assets?q=${encodeURIComponent(a.value)}`} className={cn(row, "hover:bg-surface-3")}>
@@ -186,7 +200,7 @@ function RiskiestAssets({ assets }: { assets: Dashboard["top_assets"] }) {
           </Link>
         </li>
       ))}
-      {!assets.length && <li className={cn(row, "text-muted-foreground")}>No open findings on any asset.</li>}
+      {!assets.length && <li className={cn(row, "text-muted-foreground")}>{t("noRisky")}</li>}
     </ListPanel>
   );
 }
