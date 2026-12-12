@@ -24,6 +24,10 @@ export const useFinding = (id: string) => useQuery({ queryKey: ["findings", "one
 export const useAssets = (f: { kind?: string; q?: string }) =>
   useInfiniteQuery({ queryKey: ["assets", f], queryFn: ({ pageParam }) => api.listAssets(f, pageParam), initialPageParam: 0, getNextPageParam: nextAfter });
 export const useAsset = (id: string | null) => useQuery({ queryKey: ["assets", "one", id], queryFn: () => api.getAsset(id!), enabled: !!id });
+// ponytail: newest 500 runs' evidence only; page it when scans routinely run more batches than that.
+export const useScanEvidence = (scanId: string, polling: boolean) =>
+  useQuery({ queryKey: ["evidence", "scan", scanId], queryFn: () => api.listEvidence(scanId), refetchInterval: polling ? 3000 : false });
+export const useEvidence = (id: string) => useQuery({ queryKey: ["evidence", "one", id], queryFn: () => api.getEvidence(id) });
 export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard, refetchInterval: 15000 });
 export const useProfiles = () => useQuery({ queryKey: ["profiles"], queryFn: api.listProfiles });
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: api.me, retry: false, staleTime: Infinity });

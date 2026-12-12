@@ -34,5 +34,6 @@ export const settingsTabs = [
 export const scanTabs = [
   { label: "Overview", path: "" },
   { label: "Findings", path: "/findings" },
+  { label: "Evidence", path: "/evidence" },
   { label: "Metrics", path: "/metrics" },
 ];

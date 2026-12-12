@@ -4,10 +4,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, exists, func, or_, select
 
 from app.findings import SENSITIVE, SEVERITIES, STATUSES, masked, masked_event
-from app.models import Asset, Finding, FindingOccurrence, PluginEvent, Scan, User
+from app.models import Asset, Evidence, Finding, FindingEvidence, FindingOccurrence, PluginEvent, Scan, User
 from app.security import DB, current_user, require_role
 
 router = APIRouter(prefix="/api/v1/findings", tags=["findings"])
@@ -33,7 +33,11 @@ def occurrences_count():
     return select(func.count()).where(FindingOccurrence.finding_id == Finding.id).correlate(Finding).scalar_subquery()
 
 
-def row(f: Finding, a: Asset | None, occurrences: int) -> dict:
+def evidenced():
+    return exists().where(FindingEvidence.finding_id == Finding.id).correlate(Finding)
+
+
+def row(f: Finding, a: Asset | None, occurrences: int, has_evidence: bool) -> dict:
     return {
         "id": f.id,
         "title": f.title,
@@ -46,6 +50,8 @@ def row(f: Finding, a: Asset | None, occurrences: int) -> dict:
         "first_seen": f.first_seen,
         "last_seen": f.last_seen,
         "occurrences": occurrences,
+        # Brief §63: a finding with no raw evidence behind it is shown as an inference, not a verified fact.
+        "unverified_inference": not has_evidence,
     }
 
 
@@ -63,8 +69,26 @@ def _detail(db, f: Finding) -> dict:
         raw = db.scalar(
             select(PluginEvent.payload).where(PluginEvent.run_id == newest.run_id, PluginEvent.seq == newest.event_seq)
         )
+    evidence = db.execute(
+        select(Evidence, FindingEvidence.event_seq)
+        .join(FindingEvidence, FindingEvidence.evidence_id == Evidence.id)
+        .where(FindingEvidence.finding_id == f.id)
+        .order_by(Evidence.created_at.desc())
+    ).all()
     return {
-        **row(f, a, len(occ)),
+        **row(f, a, len(occ), bool(evidence)),
+        "evidence": [
+            {
+                "id": e.id,
+                "scan_id": e.scan_id,
+                "plugin_id": e.plugin_id,
+                "plugin_version": e.plugin_version,
+                "sha256": e.sha256,
+                "event_seq": seq,
+                "created_at": e.created_at,
+            }
+            for e, seq in evidence
+        ],
         "data": masked(f.data),
         "status_note": f.status_note,
         "status_by": f.status_by,
@@ -110,14 +134,14 @@ def list_findings(
         )
     total = db.scalar(select(func.count()).select_from(Finding).where(*where))
     rows = db.execute(
-        select(Finding, Asset, occurrences_count())
+        select(Finding, Asset, occurrences_count(), evidenced())
         .outerjoin(Asset, Asset.id == Finding.asset_id)
         .where(*where)
         .order_by(RANK, Finding.last_seen.desc(), Finding.id)
         .offset(after)
         .limit(PAGE)
     ).all()
-    return {"items": [row(f, a, n) for f, a, n in rows], "total": total}
+    return {"items": [row(*r) for r in rows], "total": total}
 
 
 @router.get("/{finding_id}")

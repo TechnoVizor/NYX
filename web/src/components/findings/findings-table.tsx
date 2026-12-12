@@ -91,6 +91,7 @@ export function FindingsTable({ scanId, searchParams }: { scanId?: string; searc
                   <td className="px-4 py-3"><SeverityBadge severity={f.severity} /></td>
                   <td className="px-4 py-3">
                     <Link href={`/app/findings/${f.id}`} className="font-medium hover:underline">{f.title}</Link>
+                    {f.unverified_inference && <span className="ml-2 text-xs text-subtle" title="No stored plugin output backs it">unverified</span>}
                   </td>
                   <td className="max-w-80 truncate px-4 py-3 font-mono text-xs" title={f.matched_at}>{f.matched_at}</td>
                   {!onePlugin && <td className="px-4 py-3"><PluginTile id={f.plugin_id} withName /></td>}

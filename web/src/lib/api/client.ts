@@ -1,5 +1,5 @@
 import type {
-  Asset, AssetDetail, Credentials, Dashboard, FindingDetail, FindingFilters, FindingRow, FindingStatus, Page, PluginDetail,
+  Asset, AssetDetail, Credentials, Dashboard, Evidence, EvidenceDetail, FindingDetail, FindingFilters, FindingRow, FindingStatus, Page, PluginDetail,
   PluginEvent, PluginRun, PluginSummary, Profile, ProfileInput, Scan, ScanDetail, ScanInput, ScanTarget, ScopeEntry,
   ScopeInput, Target, User,
 } from "@/lib/types";
@@ -63,6 +63,8 @@ export const api = {
   reviewFinding: (id: string, body: { status: FindingStatus; note?: string }) => send<FindingDetail>("PATCH", `/findings/${id}`, body),
   listAssets: (f: { kind?: string; q?: string }, after = 0) => call<Page<Asset>>(`/assets${qs({ ...f, after })}`),
   getAsset: (id: string) => call<AssetDetail>(`/assets/${id}`),
+  listEvidence: (scanId: string) => call<Evidence[]>(`/evidence${qs({ scan_id: scanId })}`),
+  getEvidence: (id: string) => call<EvidenceDetail>(`/evidence/${id}`),
   dashboard: () => call<Dashboard>("/dashboard"),
   listProfiles: () => call<Profile[]>("/profiles"),
   createProfile: (body: ProfileInput) => post<Profile>("/profiles", body),

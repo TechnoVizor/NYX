@@ -1,7 +1,7 @@
 # Host-side development only: publishes Postgres, the API, the runner and Temporal (Web UI on :8233) on 127.0.0.1
 # so uvicorn, alembic, pytest and the worker on your machine can reach them. While this is in use, plugin
 # containers can reach them too.
-#   docker compose -f docker-compose.yml -f compose.dev.yml up -d postgres runner temporal
+#   docker compose -f docker-compose.yml -f compose.dev.yml up -d postgres runner temporal minio
 services:
   postgres:
     ports:
@@ -12,6 +12,9 @@ services:
   runner:
     ports:
       - "127.0.0.1:8100:8100"
+  minio:
+    ports:
+      - "127.0.0.1:9000:9000"
   temporal:
     ports:
       - "127.0.0.1:7233:7233"

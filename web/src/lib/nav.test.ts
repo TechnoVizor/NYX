@@ -29,3 +29,7 @@ test("the main menu follows the path", () => {
   assert.deepEqual(primaryNav.map((i) => i.step), [undefined, 1, 2, 3, 4]);
   assert.ok(navGroups.flatMap((g) => g.items).every((i) => i.tour.startsWith("nav-")));
 });
+
+test("a scan's evidence has its own tab", () => {
+  assert.ok(scanTabs.some((t) => t.path === "/evidence"));
+});

@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -240,3 +241,36 @@ class ScanProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Evidence(Base):
+    """A plugin run's raw output, stored once in MinIO under its sha256 (brief §23). Line N of the object is event N."""
+
+    __tablename__ = "evidence"
+    __table_args__ = (Index("ix_evidence_scan_id", "scan_id"), Index("ix_evidence_sha256", "sha256"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4, server_default=func.gen_random_uuid())
+    scan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    plugin_run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plugin_runs.id", ondelete="CASCADE"), unique=True)
+    plugin_id: Mapped[str] = mapped_column(String(120))
+    plugin_version: Mapped[str] = mapped_column(String(40))
+    image_digest: Mapped[str | None] = mapped_column(String(80))
+    source_targets: Mapped[list] = mapped_column(JSONB)
+    content_type: Mapped[str] = mapped_column(String(80))
+    object_key: Mapped[str] = mapped_column(String(200))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(BigInteger)
+    redaction_status: Mapped[str] = mapped_column(String(16))
+    meta: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FindingEvidence(Base):
+    """Which evidence backs a finding, and at which event (line) of it. No row: an unverified inference (brief §63)."""
+
+    __tablename__ = "finding_evidence"
+    __table_args__ = (Index("ix_finding_evidence_evidence_id", "evidence_id"),)
+
+    finding_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("findings.id", ondelete="CASCADE"), primary_key=True)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"), primary_key=True)
+    event_seq: Mapped[int] = mapped_column(Integer)
