@@ -69,6 +69,7 @@ export function FindingDetail({ id }: { id: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <SeverityBadge severity={f.severity} /><FindingStatusText status={f.status} />
           <PluginTile id={f.plugin_id} withName />
+          {f.unverified_inference && <span className="rounded border border-border-strong px-1.5 text-xs text-sev-medium">Unverified inference</span>}
         </div>
         <h1 className="text-2xl font-semibold">{f.title}</h1>
         <p className="break-all font-mono text-xs">{f.matched_at}</p>
@@ -109,6 +110,21 @@ export function FindingDetail({ id }: { id: string }) {
           <div className="flex items-start gap-2"><pre className={`${pre} min-w-0 flex-1`}>{text(d.curl)}</pre><CopyButton text={text(d.curl)} label="Copy the command" /></div>
         </Section>
       )}
+      <Section title="Evidence">
+        {f.unverified_inference ? (
+          <p className="text-xs text-sev-medium">Unverified inference: no stored plugin output backs this finding yet. It was reported before evidence was kept, or the evidence store was down.</p>
+        ) : (
+          <ul className="rounded-lg border border-border bg-card text-xs">
+            {f.evidence.map((e) => (
+              <li key={e.id} className="flex flex-wrap gap-3 border-b border-border px-4 py-2 last:border-0">
+                <Link href={`/app/evidence/${e.id}?line=${e.event_seq}`} className="font-mono underline">sha256:{e.sha256.slice(0, 16)}…</Link>
+                <span className="text-muted-foreground">{e.plugin_id} {e.plugin_version}, line {e.event_seq}</span>
+                <span className="ml-auto text-muted-foreground"><Time iso={e.created_at} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
       <Section title="Review" tour="review">
         {f.status_at && <p className="text-xs text-subtle">Last changed <Time iso={f.status_at} />{f.status_note ? ` — ${f.status_note}` : ""}</p>}
         {canReview ? (

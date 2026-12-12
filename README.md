@@ -69,7 +69,8 @@ flowchart LR
   worker --> pg
   worker --> runner["runner<br/>the only piece with Docker"]
   runner --> plugins["plugin containers<br/>read-only, no root, no DB"]
-  plugins -. planned .-> minio[("MinIO<br/>raw evidence")]
+  worker --> minio[("MinIO<br/>raw evidence by sha256")]
+  api --> minio
   api -. planned .-> memgraph[("Memgraph<br/>entity graph")]
 ```
 
@@ -135,7 +136,7 @@ Copy `plugins/_template`, describe the tool in `plugin.yaml` (what it accepts, w
 | Path | What lives there |
 |---|---|
 | `api/` | FastAPI service and the scan worker: accounts, scope, plugin registry, scans on Temporal. Migrations in `api/alembic`. |
-| `web/` | The workspace UI: Home with the next step, Targets, Scans, Findings with review, Assets, scan profiles, plugins, and the guided tour; works on phones. Graph, evidence, reports and experiments arrive with their phases. `pnpm test` runs the unit tests. |
+| `web/` | The workspace UI: Home with the next step, Targets, Scans, Findings with review, Assets, evidence (raw plugin output by hash, secrets masked), scan profiles, plugins, and the guided tour; works on phones. Graph, reports and experiments arrive with their phases. `pnpm test` runs the unit tests. |
 | `docs/` | Design specs and implementation plans. |
 | `plugins/` | The plugin contract (JSON Schemas), the one-file SDK, a template, and my eight scanners. |
 | `runner/` | The only service with Docker access: starts each plugin in a locked-down container. |

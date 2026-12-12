@@ -57,11 +57,14 @@ export type AssetRef = { id: string; kind: string; value: string };
 export type FindingRow = {
   id: string; title: string; severity: Severity; status: FindingStatus; plugin_id: string; template_id: string;
   matched_at: string; asset: AssetRef | null; first_seen: string; last_seen: string; occurrences: number;
+  /** No raw evidence behind it (brief §63): an inference, not a verified fact. */
+  unverified_inference: boolean;
 };
 export type FindingDetail = FindingRow & {
   data: Record<string, unknown>; status_note: string | null; status_by: string | null; status_at: string | null;
   occurrences_list: { scan_id: string; root_target: Target; run_id: string | null; event_seq: number | null; seen_at: string }[];
   raw: Record<string, unknown> | null;
+  evidence: { id: string; scan_id: string | null; plugin_id: string; plugin_version: string; sha256: string; event_seq: number; created_at: string }[];
 };
 export type FindingFilters = { severity?: Severity[]; status?: FindingStatus[]; plugin_id?: string; scan_id?: string; q?: string };
 
@@ -78,3 +81,14 @@ export type JsonSchema = { type?: string; enum?: unknown[]; items?: JsonSchema; 
 export type PluginConfig = Record<string, Record<string, unknown>>;
 export type ProfileInput = { name: string; description: string; plugin_ids: string[]; plugin_config: PluginConfig; max_depth: number };
 export type Profile = ProfileInput & { id: string; builtin: boolean; created_at: string; updated_at: string; available: boolean; unavailable: string[] };
+
+export type Evidence = {
+  id: string; scan_id: string | null; plugin_run_id: string; plugin_id: string; plugin_version: string; image_digest: string | null;
+  source_targets: Target[]; content_type: string; object_key: string; sha256: string; size: number;
+  redaction_status: "none" | "secrets_masked"; metadata: { lines?: number; run_status?: string; exit_code?: number | null; attempt?: number };
+  created_at: string; run_status: RunStatus | null; findings: number;
+};
+export type EvidenceDetail = Evidence & {
+  content: string | null; content_error: string | null; masked: number; truncated: boolean;
+  findings_list: { id: string; title: string; severity: Severity; event_seq: number }[];
+};

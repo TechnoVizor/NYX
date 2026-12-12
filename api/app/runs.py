@@ -1,6 +1,8 @@
 """Running one plugin against one target: gate, hand-off to the runner, event intake."""
 
+import hashlib
 import json
+import tempfile
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -8,10 +10,11 @@ from time import monotonic
 
 from sqlalchemy import delete
 
+from app import evidence
 from app.config import settings
 from app.contract import validate_event
 from app.db import SessionLocal
-from app.models import PluginEvent, PluginRun, PluginVersion, Scan
+from app.models import Evidence, PluginEvent, PluginRun, PluginVersion, Scan
 from app.runner import RunnerClient, RunnerError
 from app.scans import harvest
 
@@ -53,6 +56,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
         if run.attempt > 0:
             # A previous attempt died mid-stream: its events are partial and its container may still be running.
             db.execute(delete(PluginEvent).where(PluginEvent.run_id == run.id))
+            db.execute(delete(Evidence).where(Evidence.plugin_run_id == run.id))
             runner.cancel(str(run.id))
         run.attempt += 1
         run.status, run.started_at, run.error, run.exit_code = "RUNNING", _now(), None, None
@@ -78,12 +82,18 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
             monotonic(),
             None,
         )  # pending: a {"runner": ...} line, trusted only if it is the last
+        # The raw output, line for line as stored: line N of the evidence object is event N.
+        blob, digest, size = tempfile.SpooledTemporaryFile(max_size=8 << 20), hashlib.sha256(), 0
 
         def store(line: str, doc: dict | None, valid: bool) -> None:
-            nonlocal seq, last_commit
+            nonlocal seq, last_commit, size
             if seq >= settings.max_events_per_run:
                 raise _TooMuchOutput
             seq += 1
+            raw = (line + "\n").encode("utf-8", "replace")
+            blob.write(raw)
+            digest.update(raw)
+            size += len(raw)
             payload = _scrub(doc) if doc is not None else {"raw": line[:4000].replace("\x00", "")}
             db.add(
                 PluginEvent(
@@ -148,5 +158,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
             run.status, run.error = "CANCELLED", "Cancelled."
         run.finished_at = _now()
         db.commit()
+        with blob:
+            evidence.keep(db, run, version, blob, digest.hexdigest(), size, seq)
         if run.scan_id is not None:
             harvest(db, run)

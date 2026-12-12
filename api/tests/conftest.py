@@ -30,7 +30,8 @@ _spec.loader.exec_module(_m0007)
 
 TABLES = (
     "users, sessions, scope_targets, plugins, plugin_versions, plugin_installations, "
-    "scans, scan_targets, plugin_runs, plugin_events, assets, findings, finding_occurrences, scan_profiles"
+    "scans, scan_targets, plugin_runs, plugin_events, assets, findings, finding_occurrences, scan_profiles, "
+    "evidence, finding_evidence"
 )
 
 
@@ -169,3 +170,47 @@ def temporal():
     app.dependency_overrides[get_temporal] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_temporal, None)
+
+
+class FakeMinio:
+    """Stands in for the MinIO client: objects in a dict, `down` makes every call fail like an unreachable store."""
+
+    def __init__(self):
+        self.objects: dict[str, bytes] = {}
+        self.puts: list[str] = []
+        self.down = False
+
+    def _up(self):
+        if self.down:
+            raise ConnectionError("minio is down")
+
+    def bucket_exists(self, bucket):
+        self._up()
+        return True
+
+    def list_objects(self, bucket, prefix=""):
+        self._up()
+        from types import SimpleNamespace
+
+        return [SimpleNamespace(object_name=k) for k in self.objects if k.startswith(prefix)]
+
+    def put_object(self, bucket, key, data, length, content_type=None):
+        self._up()
+        self.objects[key] = data.read(length)
+        self.puts.append(key)
+
+    def get_object(self, bucket, key, offset=0, length=0):
+        self._up()
+        import io
+
+        body = self.objects[key][offset : offset + length if length else None]
+        r = io.BytesIO(body)
+        r.release_conn = lambda: None
+        return r
+
+
+@pytest.fixture(autouse=True)
+def evidence_store(monkeypatch):
+    fake = FakeMinio()
+    monkeypatch.setattr("app.evidence._client", lambda: fake)
+    return fake

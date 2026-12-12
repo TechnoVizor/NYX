@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, duration } from "./format.ts";
+import { ago, duration, size } from "./format.ts";
 
 const now = new Date("2026-10-29T12:00:00Z");
 
@@ -20,4 +20,11 @@ test("durations read as seconds, minutes or hours", () => {
   assert.equal(duration(45), "45 s");
   assert.equal(duration(1018), "17 min");
   assert.equal(duration(3900), "1 h 5 min");
+});
+
+test("sizes read in the largest whole unit", () => {
+  assert.equal(size(0), "0 B");
+  assert.equal(size(812), "812 B");
+  assert.equal(size(2048), "2.0 KB");
+  assert.equal(size(5 * 1024 * 1024 + 1), "5.0 MB");
 });

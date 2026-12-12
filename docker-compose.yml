@@ -9,6 +9,9 @@ x-api-env: &api-env
   NYX_RUNNER_URL: http://runner:8100
   NYX_RUNNER_TOKEN: ${NYX_RUNNER_TOKEN:-nyx-local-runner-token}
   NYX_TEMPORAL_ADDRESS: temporal:7233
+  NYX_MINIO_ENDPOINT: minio:9000
+  NYX_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-nyx}
+  NYX_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-nyx-local-minio-secret}
 
 services:
   postgres:
@@ -44,6 +47,19 @@ services:
       interval: 5s
       retries: 20
 
+  minio:
+    # Evidence store: raw plugin output by sha256. On "default" only, so the API and the worker reach it and plugins
+    # (network nyx-plugins) and the runner (network runner) do not. MinIO no longer publishes images on Docker Hub
+    # or Quay; Chainguard builds it from source. Pinned by digest.
+    image: cgr.dev/chainguard/minio@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5
+    command: ["server", "/data"]
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-nyx}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-nyx-local-minio-secret}
+    volumes:
+      - minio-data:/data
+
   temporal:
     # Single-node Temporal with SQLite: durable across restarts, enough for one machine. The image runs as uid 1000
     # and only its home directory is writable, so the volume goes there.
@@ -69,6 +85,8 @@ services:
     depends_on:
       api:
         condition: service_healthy  # the API runs the migrations
+      minio:
+        condition: service_started  # a missing store costs evidence, never a scan
       runner:
         condition: service_healthy
       temporal:
@@ -165,6 +183,7 @@ services:
 
 volumes:
   pgdata:
+  minio-data:
   temporal-data:
 
 networks:

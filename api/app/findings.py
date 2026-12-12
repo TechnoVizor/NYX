@@ -9,7 +9,16 @@ from sqlalchemy import case, func, null, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Asset, Finding, FindingOccurrence, PluginEvent, PluginRun, PluginVersion
+from app.models import (
+    Asset,
+    Evidence,
+    Finding,
+    FindingEvidence,
+    FindingOccurrence,
+    PluginEvent,
+    PluginRun,
+    PluginVersion,
+)
 from app.scope import canonical_url
 
 SEVERITIES = ("critical", "high", "medium", "low", "info")
@@ -153,5 +162,18 @@ def index(db: Session, run: PluginRun) -> None:
             occ.on_conflict_do_update(
                 index_elements=["finding_id", "scan_id"],
                 set_={"run_id": occ.excluded.run_id, "event_seq": occ.excluded.event_seq, "seen_at": now},
+            )
+        )
+    # The run's evidence backs every finding it reported; no evidence (store down) leaves them unverified.
+    evidence_id = db.scalar(select(Evidence.id).where(Evidence.plugin_run_id == run.id))
+    if evidence_id is None:
+        return
+    for rows in _chunks(sorted(found.items())):
+        link = insert(FindingEvidence).values(
+            [{"finding_id": ids[fp], "evidence_id": evidence_id, "event_seq": f[0]} for fp, f in rows]
+        )
+        db.execute(
+            link.on_conflict_do_update(
+                index_elements=["finding_id", "evidence_id"], set_={"event_seq": link.excluded.event_seq}
             )
         )

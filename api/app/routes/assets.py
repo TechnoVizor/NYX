@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 
 from app.findings import OPEN
 from app.models import Asset, Finding, Scan, ScanTarget, User
-from app.routes.findings import RANK, occurrences_count, row
+from app.routes.findings import RANK, evidenced, occurrences_count, row
 from app.routes.scans import ScanOut
 from app.security import DB, current_user
 
@@ -50,7 +50,7 @@ def get_asset(asset_id: uuid.UUID, db: DB, _: Anyone):
     if a is None:
         raise HTTPException(404, "No such asset.")
     findings = db.execute(
-        select(Finding, occurrences_count())
+        select(Finding, occurrences_count(), evidenced())
         .where(Finding.asset_id == a.id)
         .order_by(RANK, Finding.last_seen.desc(), Finding.id)
     ).all()
@@ -62,7 +62,7 @@ def get_asset(asset_id: uuid.UUID, db: DB, _: Anyone):
         .limit(20)
     )
     return {
-        **_out(a, sum(f.status in OPEN for f, _ in findings)),
-        "findings": [row(f, a, n) for f, n in findings],
+        **_out(a, sum(f.status in OPEN for f, _, _ in findings)),
+        "findings": [row(f, a, n, e) for f, n, e in findings],
         "scans": [ScanOut.model_validate(s) for s in scans],
     }

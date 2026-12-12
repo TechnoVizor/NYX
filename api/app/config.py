@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     runner_token: str = ""
     max_events_per_run: int = 200_000
     temporal_address: str = "127.0.0.1:7233"
+    # Evidence store. Only the API and the worker reach it (compose network "default"); plugins never do.
+    minio_endpoint: str = "127.0.0.1:9000"
+    minio_access_key: str = "nyx"
+    minio_secret_key: str = "nyx-local-minio-secret"
+    minio_bucket: str = "nyx-evidence"
+    minio_secure: bool = False
 
 
 settings = Settings()
