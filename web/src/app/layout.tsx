@@ -1,12 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/providers/providers";
 import { bootScript } from "@/lib/theme-pref";
 import "./globals.css";
 
 // Dovetail pairing: Inter for the interface, JetBrains Mono for data, ids and numbers.
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600"] });
-const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], weight: ["400", "500"] });
+const inter = localFont({
+  variable: "--font-inter",
+  display: "swap",
+  src: [
+    { path: "../fonts/inter-latin-400-normal.woff2", weight: "400" },
+    { path: "../fonts/inter-latin-500-normal.woff2", weight: "500" },
+    { path: "../fonts/inter-latin-600-normal.woff2", weight: "600" },
+  ],
+  fallback: ["system-ui", "arial"],
+});
+const mono = localFont({
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+  src: [
+    { path: "../fonts/jetbrains-mono-latin-400-normal.woff2", weight: "400" },
+    { path: "../fonts/jetbrains-mono-latin-500-normal.woff2", weight: "500" },
+  ],
+  fallback: ["ui-monospace", "monospace"],
+});
 
 export const metadata: Metadata = {
   title: { default: "NYX", template: "%s · NYX" },
