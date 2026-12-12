@@ -6,7 +6,7 @@ import { Choice } from "@/components/shared/choice";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Boxes, Globe, Link2, Lock, Network, Plug, SearchX, Server, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FindingStatusText } from "@/components/findings/finding-status";
@@ -56,6 +56,7 @@ function summary({ data: d }: Asset, expires_: (date: string) => string) {
 
 export function AssetsView({ searchParams }: { searchParams?: SearchParams }) {
   const t = useTranslations("assets");
+  const locale = useLocale();
   const text = useApiText();
   const kindLabel = useKindLabel();
   const [kind, setKind] = useState(() => (kinds.includes(param(searchParams, "kind")) ? param(searchParams, "kind") : ""));
@@ -110,7 +111,7 @@ export function AssetsView({ searchParams }: { searchParams?: SearchParams }) {
                       <KindIcon kind={a.kind} /><span className="truncate">{a.value}</span>
                     </button>
                   </td>
-                  <td className="max-w-72 px-4 py-3 text-xs text-muted-foreground"><span className="flex items-center gap-2"><HttpCode code={a.data.status_code} /><span className="truncate">{summary(a, (date) => t("expires", { date }))}</span></span></td>
+                  <td className="max-w-72 px-4 py-3 text-xs text-muted-foreground"><span className="flex items-center gap-2"><HttpCode code={a.data.status_code} /><span className="truncate">{summary(a, (date) => t("expires", { date: new Date(date).toLocaleDateString(locale, { timeZone: "UTC" }) }))}</span></span></td>
                   <td className="px-4 py-3 font-mono text-xs">{a.open_findings || "—"}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground"><Time iso={a.first_seen} /></td>
                   <td className="px-4 py-3 text-xs text-muted-foreground"><Time iso={a.last_seen} /></td>

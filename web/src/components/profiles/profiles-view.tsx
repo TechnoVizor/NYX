@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useProfileName } from "@/components/profiles/use-profile-name";
+import { useProfileDescription, useProfileName } from "@/components/profiles/use-profile-name";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { api, ApiError } from "@/lib/api/client";
 import { useApiText } from "@/lib/api/use-api-text";
@@ -25,6 +25,7 @@ export function ProfilesView() {
   const t = useTranslations("profiles");
   const apiText = useApiText();
   const profileName = useProfileName();
+  const describe = useProfileDescription();
   const qc = useQueryClient();
   const { data: profiles, error } = useProfiles();
   const name = usePluginName();
@@ -57,7 +58,7 @@ export function ProfilesView() {
               <h2 className="font-semibold">{profileName(p)}</h2>
               <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground" title={t("depthTitle")}><Waypoints className="size-3.5" aria-hidden />{t("depth", { n: p.max_depth })}</span>
             </div>
-            <p className="flex flex-wrap gap-1.5" title={[p.description, settings(p)].filter(Boolean).join(" · ")}>
+            <p className="flex flex-wrap gap-1.5" title={[describe(p), settings(p)].filter(Boolean).join(" · ")}>
               {p.plugin_ids.map((id) => <span key={id} className="rounded border border-border-strong px-1.5 text-xs text-muted-foreground">{name(id)}</span>)}
             </p>
             {!p.available && <p className="text-xs text-sev-high">{t("unavailable", { plugins: p.unavailable.join(", ") })}</p>}

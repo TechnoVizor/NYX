@@ -11,6 +11,7 @@ import { useMe, usePlugin } from "@/lib/api/hooks";
 export function PluginDetailView({ id }: { id: string }) {
   const t = useTranslations("plugins");
   const apiText = useApiText();
+  const tt = useTranslations("targetType");
   const statusName = useStatusName();
   const locale = useLocale();
   const { data: p, error, isLoading } = usePlugin(id);
@@ -19,7 +20,7 @@ export function PluginDetailView({ id }: { id: string }) {
   if (error || !p) return <p role="alert" className="text-sm text-sev-critical">{error ? apiText(error.message) : t("none")}</p>;
   const m = p.manifest;
   const facts: [string, string][] = [
-    [t("accepts"), m.io.accepts.join(", ")],
+    [t("accepts"), m.io.accepts.map((a) => tt(a)).join(", ")],
     [t("produces"), m.io.produces.join(", ")],
     [t("limits"), t("limitsValue", { cpu: m.resources.cpu, memory: m.resources.memory_mb, timeout: m.resources.timeout_seconds, rate: m.limits.default_rate_limit })],
     [t("network"), String(m.permissions.network)],

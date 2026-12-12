@@ -111,10 +111,20 @@
     "collapse": "Collapse",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "expandTip": "Expand sidebar · Ctrl B"
+    "expandTip": "Expand sidebar · Ctrl B",
+    "short": {
+      "scans": "Scans"
+    }
   },
   "crumbs": {
-    "newScan": "New scan"
+    "newScan": "New scan",
+    "evidence": "Evidence",
+    "audit": "Audit log",
+    "experiments": "Experiments",
+    "graph": "Graph",
+    "reports": "Reports",
+    "report": "Report",
+    "changes": "Changes"
   },
   "scanTabs": {
     "label": "Scan sections",
@@ -146,7 +156,8 @@
     "actions": "Actions",
     "theme": "Theme",
     "themeNamed": "Theme: {name}",
-    "modeNamed": "Theme mode: {mode}"
+    "modeNamed": "Theme mode: {mode}",
+    "results": "Results"
   },
   "appearance": {
     "modeTitle": "Mode",
@@ -638,7 +649,11 @@
     "copyName": "{name} copy",
     "pluginSettings": "{name} settings",
     "commaSeparated": "{name} (comma-separated)",
-    "settingsJson": "Settings as JSON"
+    "settingsJson": "Settings as JSON",
+    "builtinDescription": {
+      "Quick": "Subdomains, live web services, a shallow crawl and high-impact Nuclei checks. Minutes, not hours.",
+      "Balanced": "The default: subdomains, DNS, common ports, TLS certificates, live web services, a crawl, archived URLs and every Nuclei check from low severity up."
+    }
   },
   "placeholder": {
     "notBuilt": "Not built yet",

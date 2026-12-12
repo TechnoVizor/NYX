@@ -20,5 +20,10 @@ test("home and new scan", () => {
   assert.deepEqual(crumbs("/app/scans/new", {}), [{ label: "nav.scans", href: "/app/scans" }, { label: "crumbs.newScan" }]);
 });
 
+test("screens outside the menu still have words", () => {
+  assert.equal(crumbs("/app/evidence/0123456789", {})[0].label, "crumbs.evidence");
+  assert.equal(crumbs("/app/audit", {})[0].label, "crumbs.audit");
+  assert.equal(crumbs("/app/scans/abc/report", {})[2].label, "crumbs.report");
+});
 test("labels go through the translator, record names do not", () =>
   assert.deepEqual(crumbs("/app/scans/abc/findings", { abc: "a.example" }, (k) => ru[k] ?? k).map((c) => c.label), ["Сканирования", "a.example", "Находки"]));

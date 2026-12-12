@@ -47,7 +47,7 @@ export function MobileNav() {
                 >
                   {active && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand" aria-hidden />}
                   <Icon className={cn("size-5", active && "text-brand")} />
-                  {t(`nav.${key}`)}
+                  {t.has(`nav.short.${key}`) ? t(`nav.short.${key}`) : t(`nav.${key}`)}
                 </Link>
               </li>
             );

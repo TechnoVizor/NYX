@@ -7,10 +7,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter-cyrillic), var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
-  --font-heading: var(--font-inter);
-  --font-display: var(--font-inter);
+  --font-heading: var(--font-inter-cyrillic), var(--font-inter);
+  --font-display: var(--font-inter-cyrillic), var(--font-inter);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

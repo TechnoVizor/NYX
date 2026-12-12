@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 export function ScanOverview({ id }: { id: string }) {
   const t = useTranslations("scan");
   const apiText = useApiText();
+  const tt = useTranslations("targetType");
   const qc = useQueryClient();
   const { data: scan, error } = useScan(id);
   const live = scanLive(scan?.status);
@@ -91,9 +92,9 @@ export function ScanOverview({ id }: { id: string }) {
         <ul className="rounded-lg border border-border bg-card font-mono text-xs">
           {(targets ?? []).map((tg) => (
             <li key={`${tg.type}:${tg.value}`} className={cn("flex gap-3 border-b border-border px-4 py-1.5 last:border-0", !tg.in_scope && "text-subtle")}>
-              <span className="w-14 shrink-0">{tg.type}</span>
+              <span className="w-28 shrink-0 font-sans">{tt(tg.type)}</span>
               <span className="break-all">{tg.value}</span>
-              <span className="ml-auto shrink-0">{tg.in_scope ? t("depth", { n: tg.depth }) : tg.refusal && apiText(tg.refusal)}</span>
+              <span className="ml-auto shrink-0 font-sans">{tg.in_scope ? t("depth", { n: tg.depth }) : tg.refusal && apiText(tg.refusal)}</span>
             </li>
           ))}
         </ul>

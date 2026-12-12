@@ -17,6 +17,17 @@ const inter = localFont({
   ],
   fallback: ["system-ui", "arial"],
 });
+// Cyrillic for the Russian interface. Its own family, listed before --font-inter and limited by unicode-range, so Latin still comes
+// from the files above; no fallback of its own, or that fallback would take the Latin letters. Fetched only when Cyrillic is on screen.
+const interCyrillic = localFont({
+  variable: "--font-inter-cyrillic",
+  display: "swap",
+  src: "../fonts/inter-cyrillic-wght-normal.woff2",
+  weight: "400 600",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116" }],
+});
 const mono = localFont({
   variable: "--font-jetbrains-mono",
   display: "swap",
@@ -41,7 +52,7 @@ export const viewport: Viewport = { themeColor: "#0a0a0c" };
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={`${inter.variable} ${mono.variable} dark h-full`} data-theme="nyx" suppressHydrationWarning>
+    <html lang={locale} className={`${inter.variable} ${interCyrillic.variable} ${mono.variable} dark h-full`} data-theme="nyx" suppressHydrationWarning>
       <head>
         {/* Applies the saved theme before first paint; see bootScript(). */}
         <script dangerouslySetInnerHTML={{ __html: bootScript() }} />

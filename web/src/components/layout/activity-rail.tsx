@@ -89,7 +89,7 @@ export function ActivityRail() {
     <aside
       className={cn(
         "sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar pb-9 pt-3 md:flex",
-        open ? "w-56 px-3" : "w-12 items-center",
+        open ? "w-56 px-3 [&:lang(ru)]:w-64" : "w-12 items-center",
       )}
     >
       <Logo href="/app/dashboard" compact={!open} className={cn("mb-2 text-foreground", open && "px-1")} />

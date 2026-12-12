@@ -6,13 +6,15 @@ import { navGroups, scanTabs, settingsNav, settingsTabs } from "./nav.ts";
 export type Crumb = { label: string; href?: string; mono?: boolean };
 
 const sections = [...navGroups.flatMap((g) => g.items), settingsNav];
-const words: Record<string, string> = { new: "crumbs.newScan", ...Object.fromEntries(scanTabs.filter((t) => t.path).map((t) => [t.path.slice(1), `scanTabs.${t.key}`])) };
+// Path words with no menu item or scan tab of their own.
+const others = ["evidence", "audit", "experiments", "graph", "reports"];
+const words: Record<string, string> = { new: "crumbs.newScan", report: "crumbs.report", changes: "crumbs.changes", graph: "crumbs.graph", ...Object.fromEntries(scanTabs.filter((t) => t.path).map((t) => [t.path.slice(1), `scanTabs.${t.key}`])) };
 
 export function crumbs(pathname: string, names: Record<string, string>, label: (key: string) => string = (k) => k): Crumb[] {
   const [, , first, ...rest] = pathname.split("/").filter((_, i, a) => i === 0 || a[i] !== "");
   if (!first) return [];
   const section = sections.find((s) => s.href.split("/")[2] === first);
-  const out: Crumb[] = [{ label: section ? label(`nav.${section.key}`) : first, href: section?.href ?? `/app/${first}` }];
+  const out: Crumb[] = [{ label: section ? label(`nav.${section.key}`) : others.includes(first) ? label(`crumbs.${first}`) : first, href: section?.href ?? `/app/${first}` }];
   let href = `/app/${first}`;
   for (const seg of rest) {
     href += `/${seg}`;

@@ -88,7 +88,7 @@ export function AuthCard({ signup, onToggle }: { signup: boolean; onToggle: () =
     <div className="w-full max-w-[460px]">
       <div role="tablist" aria-label={t("tabs")} className="flex items-baseline gap-6">
         {([[false, t("login")], [true, t("signup")]] as const).map(([v, l]) => (
-          <button key={l} type="button" role="tab" aria-selected={signup === v} onClick={() => signup !== v && flip()} className={cn(display, "text-[clamp(44px,4.6vw,76px)] leading-[0.9] transition-colors duration-500", signup === v ? "text-white" : "text-white/15 hover:text-white/40")}>
+          <button key={l} type="button" role="tab" aria-selected={signup === v} onClick={() => signup !== v && flip()} className={cn(display, "text-[clamp(44px,4.6vw,76px)] leading-[0.9] transition-colors duration-500 [&:lang(ru)]:text-[clamp(30px,3.6vw,56px)]", signup === v ? "text-white" : "text-white/15 hover:text-white/40")}>
             {l}
           </button>
         ))}
@@ -131,7 +131,7 @@ export function AuthCard({ signup, onToggle }: { signup: boolean; onToggle: () =
               })}
             </p>
             <p className="border-t border-white/15 pt-5 text-[14px] text-white/50">
-              {signup ? t("haveAccount") : t("newHere")} 
+              {signup ? t("haveAccount") : t("newHere")}{" "}
               <button type="button" onClick={flip} className="text-white underline-offset-4 hover:underline">{signup ? t("loginLink") : t("createLink")}</button>
             </p>
           </motion.form>

@@ -48,7 +48,7 @@ export function CommandPalette() {
     <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} className="sm:max-w-xl" title={t("palette.title")} description={t("palette.description")}>
       <Command>
       <CommandInput placeholder={t("palette.placeholder")} />
-      <CommandList>
+      <CommandList label={t("palette.results")}>
         <CommandEmpty>{t("palette.empty")}</CommandEmpty>
         {canScan && (
           <>
