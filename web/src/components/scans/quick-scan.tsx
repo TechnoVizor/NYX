@@ -5,9 +5,12 @@ import { ArrowRight, Crosshair, Zap } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useProfileName } from "@/components/profiles/use-profile-name";
 import { api, ApiError } from "@/lib/api/client";
+import { useApiText } from "@/lib/api/use-api-text";
 import { useMe, useProfiles } from "@/lib/api/hooks";
 import type { ScopeInput, Target } from "@/lib/types";
 import { profileFor } from "@/lib/home";
@@ -29,6 +32,9 @@ export function scopeFor(t: Target): Pick<ScopeInput, "kind" | "value"> {
 
 export function QuickScan() {
   const router = useRouter();
+  const t = useTranslations("quickScan");
+  const apiText = useApiText();
+  const profileName = useProfileName();
   const { data: me } = useMe();
   const { data: profiles } = useProfiles();
   const usable = profiles?.filter((p) => p.available) ?? [];
@@ -55,7 +61,7 @@ export function QuickScan() {
       if (x instanceof ApiError && x.status === 403 && !outside) {
         setOutside(scopeFor(guessTarget(value)));
       } else {
-        setErr(x instanceof ApiError ? x.message : "Something went wrong. Try again.");
+        setErr(x instanceof ApiError ? apiText(x.message) : t("generic"));
       }
       setBusy(false);
     }
@@ -87,14 +93,14 @@ export function QuickScan() {
         <input
           value={value}
           onChange={(e) => { setValue(e.target.value); setOutside(null); setErr(""); }}
-          placeholder="Domain, IP or URL"
-          aria-label="Target"
+          placeholder={t("placeholder")}
+          aria-label={t("target")}
           id="quick-scan-target"
           autoComplete="off"
           className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
         />
         {usable.length > 1 && (
-          <div role="radiogroup" aria-label="Scan profile" className="flex flex-wrap gap-1.5 max-md:order-last max-md:w-full max-md:pb-1">
+          <div role="radiogroup" aria-label={t("profile")} className="flex flex-wrap gap-1.5 max-md:order-last max-md:w-full max-md:pb-1">
             {usable.map((p) => {
               const on = p.id === profileId;
               return (
@@ -104,43 +110,42 @@ export function QuickScan() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => setPicked(p.id)}
-                  title={`${p.plugin_ids.length} tools`}
+                  title={t("tools", { count: p.plugin_ids.length })}
                   className={cn(
                     "h-7 rounded border px-2.5 text-xs transition-colors",
                     on ? "border-brand bg-brand-soft text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {p.name}
+                  {profileName(p)}
                 </button>
               );
             })}
           </div>
         )}
         <Button type="submit" data-tour="quick-scan-start" className="h-10 px-4" disabled={busy || !value.trim() || !!outside}>
-          {busy && !outside ? "Starting…" : "Start scan"}
+          {busy && !outside ? t("starting") : t("start")}
           <ArrowRight />
         </Button>
       </form>
       {outside && me.role === "admin" && (
         <form onSubmit={addAndStart} className="mt-3 flex max-w-xl flex-col gap-2 rounded-lg border border-border bg-card p-4">
-          <p className="flex items-center gap-2 text-sm"><Crosshair className="size-4 shrink-0 text-brand" aria-hidden /><span className="min-w-0 font-mono break-all">{outside.value}</span> is not a target yet.</p>
+          <p className="flex items-center gap-2 text-sm"><Crosshair className="size-4 shrink-0 text-brand" aria-hidden />{t.rich("notTargetYet", { value: outside.value, code: (c) => <span className="min-w-0 font-mono break-all">{c}</span> })}</p>
           <label className="flex flex-col gap-1.5 text-sm">
-            Who allowed it
-            <Input value={authorization} onChange={(e) => setAuthorization(e.target.value)} placeholder="e.g. My own domain" />
+            {t("whoAllowed")}
+            <Input value={authorization} onChange={(e) => setAuthorization(e.target.value)} placeholder={t("whoPlaceholder")} />
           </label>
-          <label className="flex items-center gap-2 text-sm" title="Lets plugins send traffic to the target, not only read public sources">
+          <label className="flex items-center gap-2 text-sm" title={t("activeTitle")}>
             <Checkbox checked={active} onCheckedChange={(checked) => setActive(checked)} />
-            <Zap className="size-4 text-sev-medium" aria-hidden /> Active scanning
-            <span className="text-muted-foreground">· sends traffic</span>
+            <Zap className="size-4 text-sev-medium" aria-hidden /> {t("active")}
+            <span className="text-muted-foreground">· {t("sendsTraffic")}</span>
           </label>
-          {!active && <p className="text-xs text-muted-foreground">Passive only: the scan ends partial.</p>}
-          <div><Button type="submit" disabled={busy || !authorization.trim()}>{busy ? "Starting…" : "Add and scan"}</Button></div>
+          {!active && <p className="text-xs text-muted-foreground">{t("passiveNote")}</p>}
+          <div><Button type="submit" disabled={busy || !authorization.trim()}>{busy ? t("starting") : t("addAndScan")}</Button></div>
         </form>
       )}
       {outside && me.role !== "admin" && (
         <p className="mt-3 text-sm">
-          <span className="font-mono break-all">{outside.value}</span> is not a target. Admins add them in{" "}
-          <Link href="/app/targets" className="underline">Targets</Link>.
+          {t.rich("notTarget", { value: outside.value, code: (c) => <span className="font-mono break-all">{c}</span>, link: (c) => <Link href="/app/targets" className="underline">{c}</Link> })}
         </p>
       )}
       {err && <p role="alert" className="mt-3 text-sm text-sev-critical">{err}</p>}

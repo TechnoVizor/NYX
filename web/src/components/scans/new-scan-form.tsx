@@ -4,25 +4,33 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Choice } from "@/components/shared/choice";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useProfileName } from "@/components/profiles/use-profile-name";
 import { RiskBadge } from "@/components/plugins/risk-badge";
 import { api, ApiError } from "@/lib/api/client";
+import { useApiText } from "@/lib/api/use-api-text";
 import { usePlugins, useProfiles, useScope } from "@/lib/api/hooks";
-import { targetTypeName, type TargetType } from "@/lib/types";
+import type { TargetType } from "@/lib/types";
 
 
 export function DepthSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const t = useTranslations("newScan");
   return (
     <label className="flex flex-col gap-2 text-sm">
-      <span className="font-semibold">Depth</span>
-      <Choice value={String(value)} onChange={(v) => onChange(Number(v))} label="Depth" className="max-w-xs" options={[{ value: "1", label: "1 · only the target" }, { value: "2", label: "2 · the target and what it reveals" }, { value: "3", label: "3 · one more hop" }]} />
+      <span className="font-semibold">{t("depth")}</span>
+      <Choice value={String(value)} onChange={(v) => onChange(Number(v))} label={t("depth")} className="max-w-xs" options={[{ value: "1", label: t("depth1") }, { value: "2", label: t("depth2") }, { value: "3", label: t("depth3") }]} />
     </label>
   );
 }
 
 export function NewScanForm({ initialProfile }: { initialProfile?: string }) {
   const router = useRouter();
+  const t = useTranslations("newScan");
+  const tt = useTranslations("targetType");
+  const apiText = useApiText();
+  const profileName = useProfileName();
   const { data: plugins } = usePlugins();
   const { data: scope } = useScope();
   const { data: profiles } = useProfiles();
@@ -54,7 +62,7 @@ export function NewScanForm({ initialProfile }: { initialProfile?: string }) {
       });
       router.push(`/app/scans/${scan.id}`);
     } catch (x) {
-      setErr(x instanceof ApiError ? x.message : "Something went wrong. Try again.");
+      setErr(x instanceof ApiError ? apiText(x.message) : t("generic"));
       setBusy(false);
     }
   };
@@ -62,22 +70,22 @@ export function NewScanForm({ initialProfile }: { initialProfile?: string }) {
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold">Target</legend>
+        <legend className="mb-2 text-sm font-semibold">{t("target")}</legend>
         <div className="flex flex-wrap gap-2">
-          <Choice value={type} onChange={(v) => setType(v as TargetType)} label="Target type" options={(["domain", "ip", "url"] as const).map((t) => ({ value: t, label: targetTypeName[t] }))} />
-          <Input list="scan-scope" value={value} onChange={(e) => setValue(e.target.value)} placeholder={suggestions[0] ?? "example.com"} className="max-w-xs" aria-label="Target" />
+          <Choice value={type} onChange={(v) => setType(v as TargetType)} label={t("targetType")} options={(["domain", "ip", "url"] as const).map((k) => ({ value: k, label: tt(k) }))} />
+          <Input list="scan-scope" value={value} onChange={(e) => setValue(e.target.value)} placeholder={suggestions[0] ?? "example.com"} className="max-w-xs" aria-label={t("target")} />
           <datalist id="scan-scope">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
         </div>
 
       </fieldset>
       <label className="flex flex-col gap-2 text-sm">
-        <span className="font-semibold">Profile</span>
-        <Choice value={chosen} onChange={(v) => { setProfileId(v); setPicked(null); setDepth(null); }} label="Profile" className="max-w-xs" options={[...usable.map((p) => ({ value: p.id, label: p.name })), { value: "", label: "Choose plugins by hand" }]} />
+        <span className="font-semibold">{t("profile")}</span>
+        <Choice value={chosen} onChange={(v) => { setProfileId(v); setPicked(null); setDepth(null); }} label={t("profile")} className="max-w-xs" options={[...usable.map((p) => ({ value: p.id, label: profileName(p) })), { value: "", label: t("byHand") }]} />
 
       </label>
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold">Plugins</legend>
-        {!runnable.length && <p className="text-sm text-muted-foreground">No runnable plugins. Build the images and enable at least one.</p>}
+        <legend className="mb-2 text-sm font-semibold">{t("plugins")}</legend>
+        {!runnable.length && <p className="text-sm text-muted-foreground">{t("noRunnable")}</p>}
         <ul className="flex flex-col gap-1.5">
           {runnable.map((p) => (
             <li key={p.id}>
@@ -92,7 +100,7 @@ export function NewScanForm({ initialProfile }: { initialProfile?: string }) {
       </fieldset>
       <DepthSelect value={maxDepth} onChange={setDepth} />
       {err && <p role="alert" className="text-sm text-sev-critical">{err}</p>}
-      <div><Button type="submit" disabled={busy || !value.trim() || !selected.length}>{busy ? "Starting…" : "Start scan"}</Button></div>
+      <div><Button type="submit" disabled={busy || !value.trim() || !selected.length}>{busy ? t("starting") : t("start")}</Button></div>
     </form>
   );
 }

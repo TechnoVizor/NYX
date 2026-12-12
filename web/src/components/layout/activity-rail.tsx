@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -28,7 +29,9 @@ function Tip({ open, label, children }: { open: boolean; label: string; children
 
 function RailItem({ item, open, badge }: { item: NavItem; open: boolean; badge?: number }) {
   const pathname = usePathname();
-  const { label, href, icon: Icon, tour } = item;
+  const t = useTranslations("nav");
+  const label = t(item.key);
+  const { href, icon: Icon, tour } = item;
   const active = isActive(pathname, href);
   return (
     <Tip open={open} label={label}>
@@ -36,7 +39,7 @@ function RailItem({ item, open, badge }: { item: NavItem; open: boolean; badge?:
         href={href}
         data-tour={tour}
         aria-current={active ? "page" : undefined}
-        aria-label={badge ? `${label}, ${badge} open critical or high` : label}
+        aria-label={badge ? t("urgentBadge", { label, count: badge }) : label}
         className={cn(
           "relative flex h-9 items-center gap-2.5 rounded-lg transition-colors",
           open ? "w-full px-2.5" : "w-9 justify-center",
@@ -63,6 +66,7 @@ function RailItem({ item, open, badge }: { item: NavItem; open: boolean; badge?:
 
 /** VS Code-style sidebar: open with names by default (no step numbers: the tour teaches the order), collapses to icons (button or Ctrl+B); the choice is remembered. */
 export function ActivityRail() {
+  const t = useTranslations("nav");
   const canScan = useMe().data?.role !== "viewer";
   const open_ = useDashboard().data?.open_by_severity;
   const urgent = open_ ? open_.critical + open_.high : 0;
@@ -85,29 +89,29 @@ export function ActivityRail() {
     <aside
       className={cn(
         "sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar pb-9 pt-3 md:flex",
-        open ? "w-56 px-3" : "w-12 items-center",
+        open ? "w-56 px-3 [&:lang(ru)]:w-64" : "w-12 items-center",
       )}
     >
       <Logo href="/app/dashboard" compact={!open} className={cn("mb-2 text-foreground", open && "px-1")} />
       {canScan && (
-        <Tip open={open} label="New scan">
+        <Tip open={open} label={t("newScan")}>
           <Link
             href="/app/scans/new"
-            aria-label="New scan"
+            aria-label={t("newScan")}
             className={cn(
               "mb-2 flex h-9 items-center justify-center gap-2 rounded-lg bg-primary text-[13px] font-medium text-primary-foreground transition-transform active:scale-[0.97]",
               open ? "w-full" : "w-9",
             )}
           >
             <Plus className="size-5" />
-            {open && "New scan"}
+            {open && t("newScan")}
           </Link>
         </Tip>
       )}
-      <nav aria-label="Primary" className={cn("flex flex-1 flex-col gap-1", !open && "items-center")}>
+      <nav aria-label={t("primary")} className={cn("flex flex-1 flex-col gap-1", !open && "items-center")}>
         {navGroups.map((group, i) => (
-          <div key={group.label} className={cn("flex flex-col gap-1", !open && "items-center", i > 0 && "mt-2 border-t border-sidebar-border pt-3")}>
-            {open && group.label !== "Path" && <p className="px-2.5 pb-1 text-xs font-medium text-subtle">{group.label}</p>}
+          <div key={group.key} className={cn("flex flex-col gap-1", !open && "items-center", i > 0 && "mt-2 border-t border-sidebar-border pt-3")}>
+            {open && group.key !== "path" && <p className="px-2.5 pb-1 text-xs font-medium text-subtle">{t(`group.${group.key}`)}</p>}
             {group.items.map((item) => (
               <RailItem key={item.href} item={item} open={open} badge={item.href === "/app/findings" ? urgent : undefined} />
             ))}
@@ -115,11 +119,11 @@ export function ActivityRail() {
         ))}
         <div className={cn("mt-auto flex flex-col gap-1", !open && "items-center")}>
           <RailItem item={settingsNav} open={open} />
-          <Tip open={open} label="Expand sidebar · Ctrl B">
+          <Tip open={open} label={t("expandTip")}>
             <button
               type="button"
               onClick={() => setRailOpen(!open)}
-              aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={open ? t("collapseSidebar") : t("expandSidebar")}
               aria-expanded={open}
               className={cn(
                 "flex h-9 items-center gap-2.5 rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
@@ -127,7 +131,7 @@ export function ActivityRail() {
               )}
             >
               {open ? <PanelLeftClose className="size-5" strokeWidth={1.75} /> : <PanelLeftOpen className="size-5" strokeWidth={1.75} />}
-              {open && <span className="flex-1 text-left text-[13px]">Collapse</span>}
+              {open && <span className="flex-1 text-left text-[13px]">{t("collapse")}</span>}
               {open && <kbd className="kbd">Ctrl B</kbd>}
             </button>
           </Tip>

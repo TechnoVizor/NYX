@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { crumbs } from "@/lib/crumbs";
@@ -12,16 +13,17 @@ import { cn } from "@/lib/utils";
 const useCached = <T,>(queryKey: unknown[]) => useQuery<T>({ queryKey, queryFn: skipToken }).data;
 
 export function Breadcrumbs() {
+  const t = useTranslations();
   const pathname = usePathname();
   const [, , section, id] = pathname.split("/");
   const scan = useCached<ScanDetail>(["scans", id]);
   const finding = useCached<FindingDetail>(["findings", "one", id]);
   const asset = useCached<AssetDetail>(["assets", "one", id]);
   const name = (section === "scans" && scan?.root_target.value) || (section === "findings" && finding?.title) || (section === "assets" && asset?.value) || undefined;
-  const items = crumbs(pathname, id && name ? { [id]: name } : {});
+  const items = crumbs(pathname, id && name ? { [id]: name } : {}, t);
 
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0">
+    <nav aria-label={t("nav.breadcrumb")} className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
         {items.map((c, i) => (
           <li key={i} className={cn("flex min-w-0 items-center gap-1.5", i < items.length - 1 && "max-md:hidden")}>

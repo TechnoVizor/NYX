@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { PlaceholderPage } from "@/components/shared/placeholder-page";
 
-export const metadata: Metadata = { title: "Scan graph" };
+export const generateMetadata = titled("scanGraph");
 
 export default async function Page(props: PageProps<"/app/scans/[scanId]/graph">) {
   const { scanId } = await props.params;
-  return <PlaceholderPage phase="Arrives in Phase 5 — needs the entity graph in Memgraph." title={`Scan graph ${scanId}`} route={`/app/scans/${scanId}/graph`} />;
+  return <PlaceholderPage id="scanGraph" route={`/app/scans/${scanId}/graph`} subject={scanId} />;
 }

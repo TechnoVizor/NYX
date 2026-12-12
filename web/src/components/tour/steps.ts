@@ -11,112 +11,60 @@ export type StepCopy = {
   primary?: { label: string; ack?: boolean; href?: string };
 };
 
-const LAB = "No domain? If the lab runs, use nyx-lab.test.";
+/** A translator for the root of the messages: keys read "tour.<step>.<variant>.title" and so on. */
+export type T = (key: string, values?: Record<string, string>) => string;
 
 /** Points at the step's own element on its page, or at the menu item that leads there. */
-function on(pathname: string, page: (p: string) => boolean, target: string, nav: string, open: string) {
-  return page(pathname) ? { target } : { target: nav, hint: `Open ${open} first.` };
+function on(t: T, pathname: string, page: (p: string) => boolean, target: string, nav: string, open: string) {
+  return page(pathname) ? { target } : { target: nav, hint: t("tour.openFirst", { page: t(`nav.${open}`) }) };
 }
 
-export function copyFor(view: NonNullable<TourView>, f: Facts, pathname: string): StepCopy {
+export function copyFor(view: NonNullable<TourView>, f: Facts, pathname: string, t: T): StepCopy {
   const home = (p: string) => p === "/app/dashboard";
+  const k = `tour.${view.step}.${view.variant}`;
+  const base = (name: string) => ({ name: t(`tour.names.${name}`), title: t(`${k}.title`), body: t(`${k}.body`) });
   switch (`${view.step}/${view.variant}`) {
     case "welcome/default":
-      return {
-        name: "Hello",
-        title: "Hi, I'm NYX.",
-        body: "I map what your domains show to the internet. A few quick steps, on the real screens.",
-        target: home(pathname) ? "home-steps" : undefined,
-        primary: { label: "Show me", ack: true },
-      };
+      return { ...base("hello"), target: home(pathname) ? "home-steps" : undefined, primary: { label: t("tour.showMe"), ack: true } };
     case "target/default":
-      return {
-        name: "Targets",
-        title: "First, something you're allowed to test",
-        body: `I scan only what is on this list. Add your domain. ${LAB}`,
-        ...on(pathname, (p) => p === "/app/targets", "target-form", "nav-targets", "Targets"),
-      };
+      return { ...base("targets"), ...on(t, pathname, (p) => p === "/app/targets", "target-form", "nav-targets", "targets") };
     case "target/done":
-      return {
-        name: "Targets",
-        title: "Your targets",
-        body: "I scan only what is on this list. Add more any time.",
-        primary: { label: "Next", ack: true },
-        target: pathname === "/app/targets" ? "target-form" : "nav-targets",
-      };
+      return { ...base("targets"), primary: { label: t("tour.next"), ack: true }, target: pathname === "/app/targets" ? "target-form" : "nav-targets" };
     case "target/waiting-admin":
-      return {
-        name: "Targets",
-        title: "Waiting for a target",
-        body: "Admins add targets. I continue once there is one.",
-      };
+      return base("targets");
     case "scan/default":
-      return {
-        name: "Scan",
-        title: "Now let me look",
-        body: "Type your target, press Start scan.",
-        ...on(pathname, home, "quick-scan", "nav-home", "Home"),
-      };
+      return { ...base("scan"), ...on(t, pathname, home, "quick-scan", "nav-home", "home") };
     case "scan/done":
-      return {
-        name: "Scan",
-        title: "Every scan lives here",
-        body: "Each run, its tools and how it ended. Start a new one from Home.",
-        primary: { label: "Next", ack: true },
-        target: "nav-scans",
-      };
+      return { ...base("scan"), primary: { label: t("tour.next"), ack: true }, target: "nav-scans" };
     case "scan/scan-running":
-      return {
-        name: "Scan",
-        title: "Scanning",
-        body: "A few minutes. Go anywhere; I pick up when it is done.",
-        primary: { label: "Watch the scan", href: `/app/scans/${f.scans[0]?.id}` },
-      };
+      return { ...base("scan"), primary: { label: t("tour.watchScan"), href: `/app/scans/${f.scans[0]?.id}` } };
     case "scan/scan-failed":
       return {
-        name: "Scan",
-        title: "That scan didn't finish",
-        body: `${f.scans[0]?.error ?? "It stopped before any plugin succeeded."} Check the target and run it again.`,
-        primary: { label: "Run again", href: "/app/dashboard#quick-scan" },
-        ...on(pathname, home, "quick-scan", "nav-home", "Home"),
+        name: t("tour.names.scan"),
+        title: t(`${k}.title`),
+        // The reason is the scan's own error, already in the viewer's language when the API sentence is known.
+        body: `${f.scans[0]?.error ?? t("tour.scan.scan-failed.stopped")} ${t(`${k}.body`)}`,
+        primary: { label: t("tour.runAgain"), href: "/app/dashboard#quick-scan" },
+        ...on(t, pathname, home, "quick-scan", "nav-home", "home"),
       };
     case "findings/no-findings":
-      return {
-        name: "Findings",
-        title: "Nothing to report",
-        body: "No issues. Want to see one? Scan testbed.nyx-lab.test if the lab runs.",
-        primary: { label: "Finish", ack: true },
-      };
+      return { ...base("findings"), primary: { label: t("tour.finish"), ack: true } };
     case "findings/default":
-      return {
-        name: "Findings",
-        title: "What I found",
-        body: "One row per issue, across all scans. Open one for its evidence.",
-        primary: { label: "Got it", ack: true },
-        ...on(pathname, (p) => p === "/app/findings", "finding-row", "nav-findings", "Findings"),
-      };
+      return { ...base("findings"), primary: { label: t("tour.gotIt"), ack: true }, ...on(t, pathname, (p) => p === "/app/findings", "finding-row", "nav-findings", "findings") };
     case "review/done":
       return {
-        name: "Review",
-        title: "Reviews stick",
-        body: "Confirmed, false positive, accepted risk or fixed: kept across rescans.",
-        primary: { label: "Finish", ack: true },
-        ...(pathname.startsWith("/app/findings/")
-          ? { target: "review" }
-          : pathname === "/app/findings"
-            ? { target: "finding-row" }
-            : { target: "nav-findings" }),
+        ...base("review"),
+        primary: { label: t("tour.finish"), ack: true },
+        ...(pathname.startsWith("/app/findings/") ? { target: "review" } : pathname === "/app/findings" ? { target: "finding-row" } : { target: "nav-findings" }),
       };
     default:
       return {
-        name: "Review",
-        title: "Your call",
-        body: "Confirmed, false positive, accepted risk or fixed: your call, kept across rescans.",
+        ...base("review"),
         ...(pathname.startsWith("/app/findings/")
           ? { target: "review" }
           : pathname === "/app/findings"
-            ? { target: "finding-row", hint: "Open one of them." }
-            : { target: "nav-findings", hint: "Open Findings first." }),
+            ? { target: "finding-row", hint: t("tour.openOne") }
+            : { target: "nav-findings", hint: t("tour.openFirst", { page: t("nav.findings") }) }),
       };
   }
 }

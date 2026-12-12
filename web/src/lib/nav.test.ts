@@ -25,7 +25,7 @@ test("every scan tab opens a built page", () => {
 });
 
 test("the main menu follows the path", () => {
-  assert.deepEqual(primaryNav.map((i) => i.label), ["Home", "Targets", "Scans", "Findings", "Assets"]);
+  assert.deepEqual(primaryNav.map((i) => i.key), ["home", "targets", "scans", "findings", "assets"]);
   assert.deepEqual(primaryNav.map((i) => i.step), [undefined, 1, 2, 3, 4]);
   assert.ok(navGroups.flatMap((g) => g.items).every((i) => i.tour.startsWith("nav-")));
 });

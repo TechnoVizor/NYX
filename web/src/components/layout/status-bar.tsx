@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { CircleCheck, CircleX, Loader2, Palette, ShieldAlert } from "lucide-react";
 import { useDashboard, useScan, useScans } from "@/lib/api/hooks";
@@ -30,15 +31,17 @@ export function useMarkFailedSeen(id: string, failed: boolean) {
 const DONE: RunStatus[] = ["SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED"];
 
 function Progress({ id, total }: { id: string; total: number }) {
+  const t = useTranslations("statusBar");
   const runs = useScan(id).data?.runs ?? {};
   const done = DONE.reduce((n, s) => n + (runs[s] ?? 0), 0);
-  return <span className="font-mono">{done}/{total} tools</span>;
+  return <span className="font-mono">{t("progress", { done, total })}</span>;
 }
 
 const seg = "flex h-full items-center gap-1.5 px-2 hover:bg-black/10";
 
 /** VS Code-style status bar: the live state of the workspace. Turns red while the newest scan's failure is unseen. */
 export function StatusBar() {
+  const t = useTranslations("statusBar");
   const scans = useScans().data ?? [];
   const seen = useSeen((s) => s.id);
   useEffect(() => useSeen.setState({ id: loadSeenFailed() }), []);
@@ -66,15 +69,15 @@ export function StatusBar() {
       {state.kind === "failed" && (
         <Link href={`/app/scans/${state.scan.id}`} className={seg}>
           <CircleX className="size-3.5" aria-hidden />
-          Scan failed · <span className="font-mono">{state.scan.root_target.value}</span>
+          {t("failed")} · <span className="font-mono">{state.scan.root_target.value}</span>
         </Link>
       )}
       {state.kind === "idle" && (
         <span className={cn(seg, "hover:bg-transparent")}>
-          <CircleCheck className="size-3.5" aria-hidden /> Idle
+          <CircleCheck className="size-3.5" aria-hidden /> {t("idle")}
         </span>
       )}
-      <Link href="/app/findings?severity=critical,high" className={seg} aria-label={`${urgent} open critical or high findings`}>
+      <Link href="/app/findings?severity=critical,high" className={seg} aria-label={t("urgent", { count: urgent })}>
         <ShieldAlert className="size-3.5" aria-hidden />
         <span className="font-mono">{urgent}</span>
       </Link>

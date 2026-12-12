@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { AppearanceView } from "@/components/settings/appearance-view";
 
-export const metadata: Metadata = { title: "Appearance" };
+export const generateMetadata = titled("appearance");
 
 export default function Page() {
   return <AppearanceView />;

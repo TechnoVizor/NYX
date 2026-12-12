@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { titled } from "@/i18n/meta";
 import { PlaceholderPage } from "@/components/shared/placeholder-page";
 
-export const metadata: Metadata = { title: "Audit Log" };
+export const generateMetadata = titled("auditLog");
 
 export default function Page() {
-  return <PlaceholderPage phase="Next small step after Phase 4a." title="Audit Log" description="Who ran what, against which scope." route="/app/audit" />;
+  return <PlaceholderPage id="audit" route="/app/audit" />;
 }
