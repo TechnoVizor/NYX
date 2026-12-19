@@ -161,13 +161,17 @@ def oast(monkeypatch):
     import app.main as m
 
     net = d.networks.create("nyx-test-oast", driver="bridge", internal=True)
-    c = d.containers.run("nginx:1.27-alpine", name="nyx-test-oast-srv", detach=True, remove=True)
-    net.connect(c, aliases=["oast.nyx.internal"])
-    monkeypatch.setattr(m.settings, "oast_host", "oast.nyx.internal")
-    monkeypatch.setattr(m.settings, "oast_network", "nyx-test-oast")
-    yield
-    c.remove(force=True)
-    net.remove()
+    c = None
+    try:  # a setup that fails half-way must not leave the network or the container behind
+        c = d.containers.run("nginx:1.27-alpine", name="nyx-test-oast-srv", detach=True, remove=True)
+        net.connect(c, aliases=["oast.nyx.internal"])
+        monkeypatch.setattr(m.settings, "oast_host", "oast.nyx.internal")
+        monkeypatch.setattr(m.settings, "oast_network", "nyx-test-oast")
+        yield
+    finally:
+        if c is not None:
+            c.remove(force=True)
+        net.remove()
 
 
 PROBE_OAST = {"NYX_PROBE": "http://oast.nyx.internal/"}

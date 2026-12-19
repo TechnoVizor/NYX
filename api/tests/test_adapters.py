@@ -235,7 +235,6 @@ def test_nuclei_reads_coverage_problems_from_stderr():
     [
         ("[WRN] Found 3 templates with syntax error (use -validate flag for further examination)", True),
         ("[WRN] Could not create interactsh client: could not register to servers", True),
-        ("[WRN] [a.example.com] Skipped a.example.com:443 from target list as found unresponsive 30 times", True),
         ("[WRN] Could not load template /templates/x.yaml: boom", True),
         ("[ERR] Something new went wrong", True),  # errors always count
         ("[WRN] Executing 12 unsigned templates. Use with caution.", False),
@@ -245,6 +244,27 @@ def test_nuclei_reads_coverage_problems_from_stderr():
 def test_nuclei_warnings_lose_coverage_only_when_checks_are_lost(line, loses):
     lost, other = _nuclei().problems(line + "\n")
     assert (lost, other) == (([line], []) if loses else ([], [line]))
+
+
+# nuclei 3.11.1 on target.example (scan 8a9d0833): a host that times out is dropped at INF level, the rest of the
+# templates never run against it, and the scan still says "Scan completed".
+UNRESPONSIVE = """\
+[INF] Skipped d.example.com:443 from target list as found unresponsive permanently: cause="i/o timeout" address=d.example.com:443 chain="got err while executing https://d.example.com/public/x"
+[INF] Skipped d.example.com:443 from target list as found unresponsive permanently: cause="i/o timeout" address=d.example.com:443
+[INF] Skipped d.example.com:443 from target list as found unresponsive 30 times
+[WRN] [a.example.com] Skipped a.example.com:80 from target list as found unresponsive 30 times
+[INF] Skipped d.example.com:4040 from target list as found unresponsive permanently: cause="port closed or filtered" address=d.example.com:4040
+[INF] Scan completed in 5m. 6 matches found.
+"""  # noqa: E501
+
+
+def test_nuclei_hosts_it_gave_up_on_are_lost_coverage():
+    lost, other = _nuclei().problems(UNRESPONSIVE)
+    assert lost == [
+        "d.example.com:443 stopped answering (i/o timeout): nuclei skipped the rest of its checks there",
+        "a.example.com:80 stopped answering: nuclei skipped the rest of its checks there",
+    ]
+    assert other == []  # a port only some template tries (4040: Spark) and nothing listens on loses nothing
 
 
 def test_nuclei_counts_templates_that_need_oast(tmp_path):
@@ -305,15 +325,32 @@ def test_nuclei_says_its_oast_is_internal_only(tmp_path):
 
 
 def test_nuclei_findings_on_endpoints_belong_to_their_web_service(tmp_path):
-    targets = [
-        {"type": "url", "value": "https://a.example.com"},
+    targets = [  # the endpoint first: a first-match lookup must not pass by luck
         {"type": "endpoint", "value": "https://a.example.com/grafana/"},
+        {"type": "url", "value": "https://a.example.com"},
     ]
     rec = {"template-id": "CVE-2025-4123", "info": {"name": "Grafana", "severity": "high"},
            "url": "https://a.example.com/grafana/", "matched-at": "https://a.example.com/grafana/public/x"}  # fmt: skip
     found = [e for e in _run_nuclei(tmp_path, targets, [rec]) if e["type"] == "finding"]
     assert found[0]["target"] == {"type": "url", "value": "https://a.example.com"}
     assert found[0]["data"]["matched_at"] == "https://a.example.com/grafana/public/x"
+    # alone in its batch, an endpoint falls back to its origin
+    found = [e for e in _run_nuclei(tmp_path, targets[:1], [rec]) if e["type"] == "finding"]
+    assert found[0]["target"] == {"type": "url", "value": "https://a.example.com"}
+
+
+def test_nuclei_findings_keep_a_web_service_with_a_path(tmp_path):
+    """httpx names the service https://h/app (its asset), so findings on it and under it link there, not to https://h."""
+    targets = [
+        {"type": "endpoint", "value": "https://a.example.com/app/admin/"},
+        {"type": "url", "value": "https://a.example.com/app"},
+    ]
+    recs = [
+        {"template-id": "t1", "info": {"severity": "low"}, "url": "https://a.example.com/app"},
+        {"template-id": "t2", "info": {"severity": "low"}, "url": "https://a.example.com/app/admin/"},
+    ]
+    found = [e for e in _run_nuclei(tmp_path, targets, recs) if e["type"] == "finding"]
+    assert [f["target"]["value"] for f in found] == ["https://a.example.com/app"] * 2
 
 
 def test_nuclei_is_not_silent_so_warnings_reach_stderr():

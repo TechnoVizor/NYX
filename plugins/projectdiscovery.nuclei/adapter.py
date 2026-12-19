@@ -67,18 +67,38 @@ LOSS = re.compile(
 )
 
 
+# A host that keeps timing out is dropped from the scan: every template not yet run skips it. nuclei 3.11.1 says so
+# at INF level (WRN in some versions) and still ends with "Scan completed", so this is read whatever the level.
+# A closed port is not that: some templates try their own port (4040, 9091...), and where nothing listens there is
+# nothing to check (seen on the lab testbed and target.example).
+UNRESPONSIVE = re.compile(r'Skipped (\S+) from target list as found unresponsive(?:.*?cause="([^"]+)")?')
+CLOSED = "port closed or filtered"
+
+
 def problems(stderr: str) -> tuple[list[str], list[str]]:
     """(lost coverage, other warnings) from nuclei's stderr, once each; per-template OAST failures as one count."""
-    out, oast = {}, 0
+    out, oast, gone = {}, 0, {}
     for line in stderr.splitlines():
         line = line.strip()
+        if m := UNRESPONSIVE.search(line):
+            host = m[1]
+            gone[host] = gone.get(host) or m[2]
+            out.setdefault(f"unresponsive {host}")
+            continue
         if not re.match(r"\[(WRN|ERR|FTL)\]", line) or any(n in line for n in NOISE):
             continue
         if OAST_CAUSE in line:
             oast += 1
             line = OAST_CAUSE  # one entry in order of first appearance, its count filled in below
         out.setdefault(line[:500])
-    said = [f"{oast} template requests did not run: {OAST_CAUSE}" if k == OAST_CAUSE else k for k in out]
+    for host, cause in gone.items():
+        if cause == CLOSED:
+            del out[f"unresponsive {host}"]
+            continue
+        why = f" ({cause})" if cause else ""
+        out[f"unresponsive {host}"] = f"{host} stopped answering{why}: nuclei skipped the rest of its checks there"
+    oast_line = f"{oast} template requests did not run: {OAST_CAUSE}"
+    said = [oast_line if k == OAST_CAUSE else v or k for k, v in out.items()]
     lost = [k for k in said if not k.startswith("[WRN]") or LOSS.search(k)]
     return lost[:50], [k for k in said if k not in lost][:50]
 
@@ -139,6 +159,7 @@ def origin(url: str) -> str:
 
 def main() -> None:
     urls = [t["value"] for t in TARGETS]
+    services = [t["value"] for t in TARGETS if t["type"] != "endpoint"]
     oast = os.environ.get("NYX_OAST_SERVER")
     cmd = command(CONFIG, INPUT.get("rate_limit", 10), oast)
     progress(0)
@@ -147,9 +168,10 @@ def main() -> None:
     said: list[str] = []
     for rec in run_tool(cmd, stdin="\n".join(urls) + "\n", on_stderr=lambda text: said.append(text)):
         source = rec.get("url") or rec.get("host") or urls[0]
-        target = max((u for u in urls if source.startswith(u)), key=len, default=source)
-        # A hit under an endpoint directory belongs to its web service, the asset the finding is linked to.
-        emit("finding", finding(rec), target={"type": "url", "value": origin(target)})
+        # A hit belongs to its web service, the asset the finding is linked to: the url target it falls under (httpx
+        # names a service with its path, https://h/app), else, for an endpoint directory alone in its batch, the origin.
+        target = max((u for u in services if source.startswith(u)), key=len, default=None) or origin(source)
+        emit("finding", finding(rec), target={"type": "url", "value": target})
     stderr = "\n".join(said)
     if oast_unavailable(cmd, stderr) and (skipped := oast_skipped(cmd)):
         why = "the OAST server could not be reached" if oast else "no OAST server is configured"
