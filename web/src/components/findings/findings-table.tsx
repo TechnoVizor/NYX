@@ -38,11 +38,11 @@ export function FindingsTable({ scanId, searchParams }: { scanId?: string; searc
   const [plugin, setPlugin] = useState(() => param(searchParams, "plugin"));
   const [q, setQ] = useState(() => param(searchParams, "q"));
   const query = useDeferredValue(q.trim());
-  const filtered = sev.length > 0 || status !== "active" || !!plugin || !!query;
+  const filtered = sev.some((s) => s !== "info") || status !== "active" || !!plugin || !!query;
   useEffect(() => {
     syncQuery({ severity: sev.join(","), status: status === "active" ? "" : status, plugin, q: query });
   }, [sev, status, plugin, query]);
-  const clear = () => { setSev([]); setStatus("active"); setPlugin(""); setQ(""); };
+  const clear = () => { setSev((v) => (v.includes("info") ? ["info"] : [])); setStatus("active"); setPlugin(""); setQ(""); };
   const { data: plugins } = usePlugins();
   const statuses: FindingStatus[] = status === "active" ? ["open", "confirmed"] : status === "all" ? [] : [status as FindingStatus];
   const { data, error, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useFindings({
@@ -50,12 +50,28 @@ export function FindingsTable({ scanId, searchParams }: { scanId?: string; searc
   });
   const rows = data?.pages.flatMap((p) => p.items) ?? [];
   const onePlugin = new Set(rows.map((r) => r.plugin_id)).size <= 1; // a column with one value says nothing
-  const toggle = (s: Severity) => setSev(sev.includes(s) ? sev.filter((x) => x !== s) : [...sev, s]);
+  const toggle = (s: Severity) => setSev(sev.includes(s) ? sev.filter((x) => x !== s) : [...sev.filter((x) => x !== "info"), s]);
+  // Info findings (versions, headers) are not risks: the API leaves them out unless asked for by name, so they get a tab.
+  const info = sev.includes("info");
+  const infoTotal = data?.pages[0].info_total;
+  const tabs = [
+    { on: !info, label: t("tabs.severity"), pick: () => setSev([]) },
+    { on: info, label: infoTotal === undefined ? t("tabs.info") : `${t("tabs.info")} · ${infoTotal}`, pick: () => setSev(["info"]) },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
+      <div role="group" aria-label={t("tabs.label")} className="flex gap-1 border-b border-border">
+        {tabs.map((tab) => (
+          <button key={tab.label} type="button" onClick={tab.pick} aria-pressed={tab.on}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab.on ? "border-brand font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {info && <p className="text-xs text-muted-foreground">{t("tabs.infoHint")}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {severities.map((s) => (
+        {!info && severities.filter((s) => s !== "info").map((s) => (
           <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={sev.includes(s)}
             className={cn("rounded-lg border px-2 py-1 text-xs", sev.includes(s) ? "border-brand bg-brand-soft text-foreground" : "border-input text-muted-foreground")}>
             {ts(s)}

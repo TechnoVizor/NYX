@@ -27,3 +27,16 @@ test("screens outside the menu still have words", () => {
 });
 test("labels go through the translator, record names do not", () =>
   assert.deepEqual(crumbs("/app/scans/abc/findings", { abc: "a.example" }, (k) => ru[k] ?? k).map((c) => c.label), ["Сканирования", "a.example", "Находки"]));
+
+test("evidence has no list page: its crumb never links to a 404", () => {
+  const c = crumbs("/app/evidence/0123456789", {});
+  assert.equal(c[0].label, "crumbs.evidence");
+  assert.equal(c[0].href, undefined);
+});
+test("evidence of a known scan sits under that scan's evidence tab", () =>
+  assert.deepEqual(crumbs("/app/evidence/0123456789", { abc: "a.example" }, undefined, "/app/scans/abc/evidence"), [
+    { label: "nav.scans", href: "/app/scans" },
+    { label: "a.example", href: "/app/scans/abc", mono: true },
+    { label: "scanTabs.evidence", href: "/app/scans/abc/evidence" },
+    { label: "01234567", mono: true },
+  ]));

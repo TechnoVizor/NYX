@@ -45,6 +45,7 @@ const rules: [RegExp, string, string[]?][] = [
   [/^Scan engine unavailable\.$/, "engineUnavailable"],
   [/^Database unreachable\.$/, "dbUnreachable"],
   [/^Stopped at (\d+) targets\.$/, "stoppedAtTargets", ["count"]],
+  [/^Coverage incomplete: (\d+) plugin runs reported checks they could not run\.$/, "coverageIncomplete", ["count"]],
   [/^Cancelled before it started\.$/, "cancelledBeforeStart"],
   [/^Cancelled\.$/, "cancelled"],
   [/^No selected plugin accepts this target\.$/, "noPluginAccepts"],

@@ -93,4 +93,9 @@ test("the enums the app can receive all have words", () => {
   has("appearance.mode", ["light", "dark", "system"]);
   has("home.stat", ["urgent", "open", "assets", "new"]);
   has("home.steps.label", ["account", "target", "scan", "review"]);
+  has("outcome.verdict", ["completed", "partial", "failed", "cancelled"]);
+  has("outcome.reason", ["unresponsive", "unresponsiveCause", "oastMissing", "oastUnreachable", "run"]);
+  has("outcome.fix", ["unresponsive", "oast", "run", "other"]);
+  has("outcome.next", ["review", "clean", "coverage", "scope", "info", "rescan"]);
+  has("outcome.action", ["review", "coverage", "scope", "info", "rescan"]);
 });

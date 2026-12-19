@@ -112,8 +112,9 @@ function SeverityBars({ days }: { days: Dashboard["findings_per_day"] }) {
   );
 }
 
-function SeverityRing({ open, total }: { open: Dashboard["open_by_severity"]; total: number }) {
+function SeverityRing({ open, total, info }: { open: Dashboard["open_by_severity"]; total: number; info: number }) {
   const t = useTranslations("home");
+  const ti = useTranslations("homeInfo");
   const ts = useTranslations("severity");
   const parts = ring(open);
   const r = 48, c = 2 * Math.PI * r;
@@ -139,6 +140,13 @@ function SeverityRing({ open, total }: { open: Dashboard["open_by_severity"]; to
           </li>
         ))}
       </ul>
+      {/* Info findings are facts about assets, not risks: outside the ring, but never hidden. */}
+      {info > 0 && (
+        <Link href="/app/findings?severity=info" className="mt-4 flex flex-wrap items-baseline gap-x-2 border-t border-border pt-3 text-[13px] text-muted-foreground hover:text-foreground">
+          <span className="flex items-center gap-1.5"><span className={cn("size-2 rounded-full", dot.info)} aria-hidden /><span className="text-foreground">{ti("count", { count: info })}</span></span>
+          <span className="text-xs">{ti("hint")}</span>
+        </Link>
+      )}
     </section>
   );
 }
@@ -212,7 +220,7 @@ export function Overview({ d }: { d: Dashboard }) {
       <StatStrip d={d} />
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <SeverityBars days={d.findings_per_day} />
-        <SeverityRing open={d.open_by_severity} total={d.open_total} />
+        <SeverityRing open={d.open_by_severity} total={d.open_total} info={d.open_info ?? 0} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <RecentScans scans={d.recent_scans} />
