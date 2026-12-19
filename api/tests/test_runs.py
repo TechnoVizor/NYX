@@ -218,3 +218,41 @@ def test_single_run_is_a_one_plugin_scan(client, runner, plugin, temporal):
     scan = client.get(f"/api/v1/scans/{run['scan_id']}").json()
     assert (scan["plugin_ids"], scan["max_depth"], scan["status"]) == ([plugin], 0, "COMPLETED")
     assert len(client.get(f"/api/v1/scans/{run['scan_id']}/runs").json()) == 1  # found assets are not chained
+
+
+def trailer_with(stderr, code=0):
+    return json.dumps({"runner": {"exit_code": code, "timed_out": False, "stderr_tail": stderr}})
+
+
+def test_stderr_is_kept_when_the_plugin_succeeds(client, runner, plugin):
+    runner.lines = [event, trailer_with("[WRN] something the tool wanted a human to see")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert run["status"] == "SUCCEEDED"
+    assert run["stderr"] == "[WRN] something the tool wanted a human to see"
+
+
+def test_stored_stderr_is_only_the_tail(client, runner, plugin):
+    runner.lines = [trailer_with("x" * 9000 + "END")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert len(run["stderr"]) == 4000 and run["stderr"].endswith("END")
+
+
+def coverage_log(message):
+    def line(body):
+        return event(body, type="log", data={"level": "warning", "message": message, "coverage": "incomplete"})
+
+    return line
+
+
+def test_coverage_warnings_mark_the_run_incomplete(client, runner, plugin):
+    runner.lines = [event, coverage_log("597 templates skipped: OAST unavailable"), trailer_with("")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert run["status"] == "SUCCEEDED"
+    assert (run["coverage_incomplete"], run["warnings"]) == (True, ["597 templates skipped: OAST unavailable"])
+
+
+def test_ordinary_logs_do_not_mark_coverage(client, runner, plugin):
+    plain = lambda b: event(b, type="log", data={"level": "warning", "message": "slow host"})  # noqa: E731
+    runner.lines = [event, plain, trailer_with("")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert (run["coverage_incomplete"], run["warnings"]) == (False, [])

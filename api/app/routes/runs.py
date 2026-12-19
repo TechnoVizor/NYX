@@ -26,6 +26,9 @@ class RunOut(BaseModel):
     exit_code: int | None
     event_count: int
     attempt: int
+    stderr: str | None
+    warnings: list[str]
+    coverage_incomplete: bool  # the plugin said it skipped checks: SUCCEEDED, but not a clean pass
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -51,6 +54,9 @@ def run_out(run: PluginRun, version: PluginVersion) -> dict:
         "exit_code": run.exit_code,
         "event_count": run.event_count,
         "attempt": run.attempt,
+        "stderr": run.stderr,
+        "warnings": run.warnings or [],
+        "coverage_incomplete": bool(run.warnings),
         "created_at": run.created_at,
         "started_at": run.started_at,
         "finished_at": run.finished_at,

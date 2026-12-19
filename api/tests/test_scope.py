@@ -173,3 +173,16 @@ def test_service_targets_are_host_and_port():
     for bad in ("a.example.com", "a.example.com:http", "a.example.com:70000", "evil.net@a.example.com:22"):
         with pytest.raises(ValueError):
             normalized_target("service", bad)
+
+
+def test_endpoint_targets_are_urls_without_query():
+    from app.scope import normalized_target
+
+    assert normalized_target("endpoint", "https://a.example.com:443/app/?q=1#x") == {
+        "type": "endpoint",
+        "value": "https://a.example.com/app/",
+    }
+    assert find_entry("endpoint", "https://a.example.com/app/", ENTRIES).value == "example.com"
+    assert find_entry("endpoint", "https://evil.net/app/", ENTRIES) is None
+    with pytest.raises(ValueError):
+        normalized_target("endpoint", "https://evil.net@a.example.com/app/")

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.db import SessionLocal
 from app.models import PluginEvent, PluginRun, PluginVersion, Scan, ScanTarget
@@ -444,3 +444,152 @@ def test_set_status_cannot_reopen_a_scan_being_finalized(world):
     t.join(10)
     with SessionLocal() as db:
         assert db.get(Scan, scan).status == "CANCELLED"
+
+
+# --- depth: a new host is one level deeper; the same host seen as a port or a URL is not (M2) ---
+
+
+@pytest.fixture
+def chain(tmp_path, runner, client, admin):
+    make_plugins(
+        tmp_path,
+        runner,
+        {
+            "t.sub": ("passive", ["domain"]),
+            "t.ports": ("safe_active", ["domain"]),
+            "t.http": ("safe_active", ["service"]),
+            "t.web": ("safe_active", ["url"]),
+        },
+    )
+    add_scope(client, "example.com", active=True)
+    return runner
+
+
+def step(runner, scan, plugin, target, *lines):
+    run = add_run(scan, plugin, [target])
+    runner.lines = [*lines, trailer(0)]
+    execute_run(run, runner)
+
+
+def test_https_url_of_a_subdomain_reaches_url_plugins(chain):
+    scan = new_scan(["t.sub", "t.ports", "t.http", "t.web"], max_depth=3)  # Balanced's depth
+    step(chain, scan, "t.sub", {"type": "domain", "value": "example.com"}, asset("subdomain", "a.example.com"))
+    step(chain, scan, "t.ports", {"type": "domain", "value": "a.example.com"}, asset("port", "a.example.com:443"))
+    step(chain, scan, "t.http", {"type": "service", "value": "a.example.com:443"},
+         asset("http_service", "https://a.example.com"))  # fmt: skip
+    assert targets_of(scan)[("url", "https://a.example.com")].depth == 1  # same host as a.example.com
+    plan(scan)
+    fed = [t for pid, r in runs_of(scan) if pid == "t.web" for t in r.targets]
+    assert fed == [{"type": "url", "value": "https://a.example.com"}]
+
+
+def test_new_hosts_past_max_depth_are_not_routed(chain):
+    scan = new_scan(["t.sub", "t.ports", "t.http", "t.web"], max_depth=2)
+    step(chain, scan, "t.sub", {"type": "domain", "value": "example.com"}, asset("subdomain", "a.example.com"))
+    step(chain, scan, "t.sub", {"type": "domain", "value": "a.example.com"}, asset("subdomain", "b.a.example.com"))
+    step(chain, scan, "t.ports", {"type": "domain", "value": "b.a.example.com"}, asset("port", "b.a.example.com:443"))
+    step(
+        chain,
+        scan,
+        "t.http",
+        {"type": "service", "value": "b.a.example.com:443"},
+        asset("http_service", "https://c.example.com"),
+    )  # fmt: skip  a redirect to another host is a new host
+    t = targets_of(scan)
+    assert t[("domain", "a.example.com")].depth == 1
+    assert t[("domain", "b.a.example.com")].depth == 2
+    assert t[("service", "b.a.example.com:443")].depth == 2
+    assert t[("url", "https://c.example.com")].depth == 3
+    with SessionLocal() as db:
+        db.execute(
+            update(ScanTarget).where(ScanTarget.scan_id == scan, ScanTarget.depth < 2).values(routed_at=scans._now())
+        )
+        db.commit()
+    plan(scan)
+    assert [r for _, r in runs_of(scan) if r.status == "PENDING"] == []
+
+
+# --- coverage: a run that skipped checks keeps the scan from looking clean ---
+
+
+def test_finalize_partial_when_a_run_lost_coverage(world):
+    scan = new_scan(["t.sub"])
+    add_run(scan, "t.sub", [{"type": "domain", "value": "example.com"}], status="SUCCEEDED")
+    with SessionLocal() as db:
+        run = db.scalars(select(PluginRun).where(PluginRun.scan_id == scan)).one()
+        run.warnings = ["597 templates skipped: OAST unavailable"]
+        db.commit()
+        assert scans.finalize(db, scan, False) == "PARTIAL"
+        assert "coverage" in db.get(Scan, scan).error.lower()
+
+
+# --- M8: crawled and archived endpoints reach nuclei as directories, deduped and capped per host ---
+
+
+@pytest.fixture
+def crawl(tmp_path, runner, client, admin):
+    make_plugins(
+        tmp_path,
+        runner,
+        {
+            "t.crawl": ("safe_active", ["url"]),
+            "t.nuclei": ("safe_active", ["url", "endpoint"]),
+            "t.archive": ("passive", ["domain"]),
+        },
+    )
+    add_scope(client, "example.com", active=True)
+    return runner
+
+
+def test_endpoints_reach_only_endpoint_plugins_as_directories(crawl, monkeypatch):
+    monkeypatch.setattr(scans, "MAX_ENDPOINT_DIRS", 10)  # the cap has its own test
+    scan = new_scan(["t.crawl", "t.nuclei"], root=("url", "https://a.example.com"), max_depth=3)
+    step(crawl, scan, "t.crawl", {"type": "url", "value": "https://a.example.com"},
+         asset("endpoint", "https://a.example.com/app/login.php?next=/x"),
+         asset("endpoint", "https://a.example.com/app/logout.php"),
+         asset("endpoint", "https://a.example.com/"),
+         asset("endpoint", "https://a.example.com/robots.txt"),
+         asset("endpoint", "https://a.example.com/grafana/public/build/app.js"),
+         asset("endpoint", "https://evil.net/admin/x"))  # fmt: skip
+    t = {k: v for k, v in targets_of(scan).items() if k[0] == "endpoint"}
+    assert set(t) == {
+        ("endpoint", "https://a.example.com/app/"),
+        ("endpoint", "https://a.example.com/grafana/"),  # an app mounted under a prefix: its base path counts
+        ("endpoint", "https://a.example.com/grafana/public/"),
+        ("endpoint", "https://a.example.com/grafana/public/build/"),
+        ("endpoint", "https://evil.net/admin/"),
+    }  # the root is the URL target itself; files and queries collapse into their directory
+    assert t[("endpoint", "https://a.example.com/app/")].depth == 0  # same host as the URL it came from
+    assert t[("endpoint", "https://evil.net/admin/")].in_scope is False
+    plan(scan)
+    fed = {pid: [x for r in rs for x in r.targets] for pid, rs in _by_plugin(runs_of(scan)).items()}
+    # A crawler would crawl every directory again: endpoints are for checks only.
+    assert all(x["type"] != "endpoint" for x in fed["t.crawl"])
+    assert sorted(x["value"] for x in fed["t.nuclei"] if x["type"] == "endpoint") == [
+        "https://a.example.com/app/",
+        "https://a.example.com/grafana/",
+        "https://a.example.com/grafana/public/",
+        "https://a.example.com/grafana/public/build/",
+    ]
+
+
+def test_endpoint_directories_are_capped_per_host_shallow_first(crawl):
+    scan = new_scan(["t.archive", "t.nuclei"])
+    deep = [asset("endpoint", f"https://a.example.com/d{i}/x/y/z.html") for i in range(scans.MAX_ENDPOINT_DIRS - 1)]
+    step(crawl, scan, "t.archive", {"type": "domain", "value": "example.com"}, *deep,
+         asset("endpoint", "https://a.example.com/top/page"),
+         asset("endpoint", "https://b.example.com/other/page"))  # fmt: skip
+    dirs = [v for (k, v) in targets_of(scan) if k == "endpoint"]
+    on_a = [d for d in dirs if d.startswith("https://a.example.com/")]
+    assert len(on_a) == scans.MAX_ENDPOINT_DIRS
+    assert "https://a.example.com/top/" in on_a  # shallow paths go first, whatever order they came in
+    assert all(d.count("/") == 4 for d in on_a)  # every /dN/ and /top/ before any /dN/x/
+    assert "https://b.example.com/other/" in dirs  # the cap is per host
+    assert targets_of(scan)[("endpoint", "https://b.example.com/other/")].depth == 1  # another host than example.com
+
+
+def _by_plugin(runs):
+    out = {}
+    for pid, r in runs:
+        out.setdefault(pid, []).append(r)
+    return out

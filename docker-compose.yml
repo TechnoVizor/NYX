@@ -112,6 +112,9 @@ services:
     environment:
       NYX_RUNNER_TOKEN: ${NYX_RUNNER_TOKEN:-nyx-local-runner-token}
       NYX_RUNNER_EGRESS_DENY: ${NYX_RUNNER_EGRESS_DENY:-}  # e.g. this server's public IP; see README
+      # Where nuclei's OAST server lives (service "oast" below). The runner attaches only the firewalls of plugins
+      # whose manifest asks for OAST to this network, and the firewall resolves its name on every run.
+      NYX_RUNNER_OAST_NETWORK: ${COMPOSE_PROJECT_NAME}_oast
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     # No ports, and only the API shares a network with it.
@@ -120,6 +123,24 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
       interval: 3s
       retries: 20
+
+  oast:
+    # The stack's own interactsh server, so nuclei runs its out-of-band templates ({{interactsh-url}}) instead of
+    # skipping them. Alone on an internal network: no ports, no way out, and only nuclei's firewall joins it (the
+    # runner does that per run). Templates that match on the target's answer work; callbacks from targets on the
+    # internet cannot reach it (that needs a public OAST server, not set up here). Pinned by digest (v1.4.1).
+    image: projectdiscovery/interactsh-server@sha256:246d8988fed0cfefb28f904c4e1ec4a6bb4b6931288d10794a31577687f02471
+    command: ["-domain", "oast.nyx.internal", "-ip", "127.0.0.1", "-skip-acme", "-duc"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/root:size=16m"]  # certmagic's storage, even with ACME skipped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]  # ports 25, 53, 80, 389 as root inside
+    security_opt: ["no-new-privileges"]
+    mem_limit: 128m
+    networks:
+      oast:
+        aliases: [oast.nyx.internal]  # a dotted name: the interactsh client refuses a bare "oast"
 
   egress:
     # The per-run egress firewall the runner puts in front of every networked plugin.
@@ -188,6 +209,8 @@ volumes:
 
 networks:
   runner: {}
+  oast:
+    internal: true
   # Created by the runner at startup (it also checks before every run), so it exists whether or not compose made it.
   nyx-plugins:
     name: nyx-plugins

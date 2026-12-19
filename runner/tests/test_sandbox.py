@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.sandbox import EGRESS_IMAGE, NETWORK, container_config, egress_allow, egress_config
+from app.sandbox import EGRESS_IMAGE, NETWORK, container_config, egress_allow, egress_config, oast_env, oast_server
 
 
 def test_container_is_locked_down():
@@ -97,3 +97,28 @@ def test_plugin_joins_the_firewall_namespace():
     cfg = container_config({"cpu": 0.5, "memory_mb": 64, "timeout_seconds": 10}, {}, network_mode="container:abc")
     assert cfg["network_mode"] == "container:abc"
     assert "network" not in cfg
+
+
+# --- OAST: only plugins that declare it reach the stack's own interactsh server ---
+
+
+def test_oast_is_opened_only_for_plugins_that_ask():
+    targets = [{"type": "url", "value": "https://a.example.com"}]
+    assert oast_server({"network": "target_scope", "oast": True}, "oast.nyx.internal") == "oast.nyx.internal"
+    assert egress_allow(targets, oast_server({"oast": True}, "oast.nyx.internal")) == [
+        "a.example.com",
+        "oast.nyx.internal",  # a name, resolved by the firewall on every run: the server's IP can change
+    ]
+    assert oast_server({"network": "target_scope"}, "oast.nyx.internal") is None  # e.g. katana, httpx
+    assert egress_allow(targets, oast_server({}, "oast.nyx.internal")) == ["a.example.com"]
+    assert oast_server({"oast": True}, "") is None  # no server configured: nuclei runs without OAST
+
+
+def test_oast_server_reaches_the_plugin_as_env():
+    cfg = container_config({"cpu": 0.5, "memory_mb": 64, "timeout_seconds": 10}, {}, oast_env("oast.nyx.internal"))
+    assert cfg["environment"]["NYX_OAST_SERVER"] == "http://oast.nyx.internal"
+    assert oast_env(None) == {}
+
+
+def test_endpoint_targets_open_their_host():
+    assert egress_allow([{"type": "endpoint", "value": "https://a.example.com/app/"}]) == ["a.example.com"]

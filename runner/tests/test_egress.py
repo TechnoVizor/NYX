@@ -50,7 +50,7 @@ def hosts():
             pass
 
 
-def run(probe, network, targets, env, run_id="e1"):
+def run(probe, network, targets, env, run_id="e1", permissions=None):
     import app.main as m
 
     m.EXTRA_ENV = env
@@ -59,7 +59,7 @@ def run(probe, network, targets, env, run_id="e1"):
             "image": "nyx-test/probe:1",
             "digest": probe,
             "resources": {"cpu": 0.5, "memory_mb": 64, "timeout_seconds": 30},
-            "permissions": {"network": network},
+            "permissions": {"network": network, **(permissions or {})},
             "input": {"run_id": run_id, "targets": targets, "target": targets[0] if targets else {}},
         }
         r = TestClient(app).post("/v1/runs", json=body, headers=H)
@@ -153,3 +153,36 @@ def test_cancel_removes_plugin_and_firewall(images, hosts):
     assert TestClient(app).delete("/v1/runs/e-cancel", headers=H).status_code == 204
     t.join(30)
     assert not leftovers("e-cancel")
+
+
+@pytest.fixture
+def oast(monkeypatch):
+    """An OAST stand-in on its own internal network, as compose runs interactsh: only firewalls that need it join."""
+    import app.main as m
+
+    net = d.networks.create("nyx-test-oast", driver="bridge", internal=True)
+    c = d.containers.run("nginx:1.27-alpine", name="nyx-test-oast-srv", detach=True, remove=True)
+    net.connect(c, aliases=["oast.nyx.internal"])
+    monkeypatch.setattr(m.settings, "oast_host", "oast.nyx.internal")
+    monkeypatch.setattr(m.settings, "oast_network", "nyx-test-oast")
+    yield
+    c.remove(force=True)
+    net.remove()
+
+
+PROBE_OAST = {"NYX_PROBE": "http://oast.nyx.internal/"}
+
+
+def test_only_plugins_that_ask_reach_oast(images, oast):
+    _, reached, _ = run(images, "target_scope", [], PROBE_OAST, permissions={"oast": True})
+    assert reached == {"http://oast.nyx.internal/": True}  # resolved by name at the firewall's start, on every run
+    _, reached, _ = run(images, "target_scope", [], PROBE_OAST, run_id="e2")
+    assert reached == {"http://oast.nyx.internal/": False}  # katana, httpx and the rest: not on the OAST network at all
+
+
+def test_missing_oast_network_runs_without_oast(images, oast, monkeypatch):
+    import app.main as m
+
+    monkeypatch.setattr(m.settings, "oast_network", "nyx-test-no-such-net")
+    code, reached, _ = run(images, "target_scope", [], PROBE_OAST, permissions={"oast": True})
+    assert code == 200 and reached == {"http://oast.nyx.internal/": False}  # nuclei reports the skipped templates

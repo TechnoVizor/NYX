@@ -14,7 +14,15 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.sandbox import EGRESS_IMAGE, NETWORK, container_config, egress_allow, egress_config
+from app.sandbox import (
+    EGRESS_IMAGE,
+    NETWORK,
+    container_config,
+    egress_allow,
+    egress_config,
+    oast_env,
+    oast_server,
+)
 
 
 class Settings(BaseSettings):
@@ -23,6 +31,10 @@ class Settings(BaseSettings):
     max_runs: int = 4
     # Addresses no plugin may reach in any mode, e.g. this server's public IP (space-separated IPs/CIDRs).
     egress_deny: str = ""
+    # The stack's interactsh server: its name on its own network, which only the firewalls of plugins whose manifest
+    # asks for OAST (nuclei) join. Empty network: no OAST, nuclei then reports the templates it skipped.
+    oast_host: str = "oast.nyx.internal"
+    oast_network: str = ""
 
 
 settings = Settings()
@@ -88,16 +100,36 @@ def egress_mode(network: str) -> str:
     return "public" if network == "public" else "target_scope"
 
 
-def start_firewall(d, network: str, input: dict):
+def oast_for(d, permissions: dict) -> str | None:
+    """The OAST server this run may reach, if it asks and the stack runs one."""
+    host = oast_server(permissions, settings.oast_host if settings.oast_network else "")
+    if host is None:
+        return None
+    try:
+        d.networks.get(settings.oast_network)
+    except NotFound:
+        return None
+    return host
+
+
+def start_firewall(d, network: str, input: dict, oast: str | None = None):
     """Start the run's firewall and wait for its rules. Returns the container; raises HTTPException(500) otherwise."""
     targets = input.get("targets") or ([input["target"]] if input.get("target") else [])
+    cfg = egress_config(
+        egress_mode(network), egress_allow(targets, oast), str(input.get("run_id", "")), settings.egress_deny.split()
+    )
     try:
-        fw = d.containers.run(
-            EGRESS_IMAGE,
-            **egress_config(
-                egress_mode(network), egress_allow(targets), str(input.get("run_id", "")), settings.egress_deny.split()
-            ),
-        )
+        if oast is None:
+            fw = d.containers.run(EGRESS_IMAGE, **cfg)
+        else:  # joins the OAST network before its script resolves the server's name
+            del cfg["detach"]
+            fw = d.containers.create(EGRESS_IMAGE, **cfg)
+            try:
+                d.networks.get(settings.oast_network).connect(fw)
+                fw.start()
+            except Exception:
+                fw.remove(force=True)
+                raise
     except ImageNotFound:
         raise HTTPException(
             500, "Egress firewall image missing. Build it with: docker compose --profile plugins build"
@@ -126,11 +158,13 @@ def start(body: RunIn):
     try:
         d = engine()
         ensure_network(d)
-        mode = None
+        mode, oast = None, None
         if network != "none":
-            fw = start_firewall(d, network, body.input)
+            oast = oast_for(d, body.permissions)
+            fw = start_firewall(d, network, body.input, oast)
             mode = f"container:{fw.id}"
-        cfg = container_config(body.resources, body.input, EXTRA_ENV, body.permissions, network_mode=mode)
+        env = {**EXTRA_ENV, **oast_env(oast)}
+        cfg = container_config(body.resources, body.input, env, body.permissions, network_mode=mode)
         container = d.containers.run(body.digest, **cfg)
     except Exception as e:  # noqa: BLE001
         slots.release()

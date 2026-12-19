@@ -116,6 +116,10 @@ class PluginRun(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
     event_count: Mapped[int] = mapped_column(Integer, default=0)
+    # The tail of the plugin's stderr, kept whatever the exit code: tools often report skipped checks only there.
+    stderr: Mapped[str | None] = mapped_column(Text)
+    # What the plugin said it could not check (log events with coverage=incomplete). Non-empty: not a clean pass.
+    warnings: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class PluginEvent(Base):

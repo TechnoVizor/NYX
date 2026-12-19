@@ -15,7 +15,7 @@ classification:
   risk_level: safe_active
   trust_level: verified
 io:
-  accepts: [url]
+  accepts: [url, endpoint]
   produces: [finding, log, progress]
 resources:
   cpu: 1.0
@@ -27,6 +27,7 @@ permissions:
   raw_socket: false
   host_mounts: false
   docker_socket: false
+  oast: true  # the stack's own interactsh server; callbacks from targets outside it cannot arrive
 limits:
   default_rate_limit: 150
 config_schema:

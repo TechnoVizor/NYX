@@ -72,3 +72,11 @@ def test_repo_manifests_are_valid():
     assert manifests, "no plugins found"
     for p in manifests:
         assert validate_manifest(load_manifest(p)) == [], p
+
+
+def test_only_nuclei_reaches_oast_and_takes_endpoints():
+    from app.contract import load_manifest
+
+    manifests = {p.parent.name: load_manifest(p) for p in REPO.glob("*/plugin.yaml")}
+    assert {k for k, m in manifests.items() if m["permissions"].get("oast")} == {"projectdiscovery.nuclei"}
+    assert {k for k, m in manifests.items() if "endpoint" in m["io"]["accepts"]} == {"projectdiscovery.nuclei"}

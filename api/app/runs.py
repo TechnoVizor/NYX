@@ -29,6 +29,15 @@ class _TooMuchOutput(Exception):
     pass
 
 
+MAX_STDERR = 4000  # the tail is what explains a failure; a chatty plugin must not grow the row without end
+MAX_WARNINGS = 50
+
+
+def _coverage_lost(payload: dict) -> bool:
+    data = payload.get("data")
+    return payload.get("type") == "log" and isinstance(data, dict) and data.get("coverage") == "incomplete"
+
+
 def _parse(line: str) -> dict | None:
     try:
         doc = json.loads(line)
@@ -60,6 +69,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
             runner.cancel(str(run.id))
         run.attempt += 1
         run.status, run.started_at, run.error, run.exit_code = "RUNNING", _now(), None, None
+        run.stderr, run.warnings = None, []
         db.commit()
         body = {
             "image": version.image,
@@ -95,6 +105,8 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
             digest.update(raw)
             size += len(raw)
             payload = _scrub(doc) if doc is not None else {"raw": line[:4000].replace("\x00", "")}
+            if valid and len(warnings) < MAX_WARNINGS and _coverage_lost(payload):
+                warnings.append(str(payload["data"]["message"])[:1000])
             db.add(
                 PluginEvent(
                     run_id=run.id, seq=seq, type=str(payload.get("type", "invalid"))[:16], payload=payload, valid=valid
@@ -106,6 +118,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
                 db.commit()
                 last_commit = monotonic()
 
+        warnings: list[str] = []
         retry = None
         lines = runner.run(body)
         try:
@@ -136,6 +149,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
                 run.status, run.error = "FAILED", "Runner ended without a result."
             else:
                 run.exit_code = trailer.get("exit_code")
+                run.stderr = (str(trailer.get("stderr_tail") or "")[-MAX_STDERR:].replace("\x00", "")) or None
                 if trailer.get("timed_out"):
                     run.status, run.error = "TIMED_OUT", "Stopped at the plugin's time limit."
                 elif run.exit_code == 0:
@@ -150,6 +164,7 @@ def execute_run(run_id: uuid.UUID, runner: RunnerClient, cancelled: Callable[[],
             if close:
                 close()
         run.event_count = db.query(PluginEvent).filter(PluginEvent.run_id == run.id).count()
+        run.warnings = warnings
         if retry is not None:
             run.status, run.error, run.started_at = "PENDING", str(retry), None
             db.commit()

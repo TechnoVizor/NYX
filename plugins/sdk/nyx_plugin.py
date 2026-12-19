@@ -11,7 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 
 INPUT: dict = json.loads(os.environ.get("NYX_INPUT", "{}"))
@@ -45,12 +45,21 @@ def progress(percent: int) -> None:
     emit("progress", {"percent": max(0, min(100, int(percent)))})
 
 
-def run_tool(cmd: list[str], stdin: str | None = None) -> Iterator[dict]:
-    """Yield each JSON line the tool prints. Non-JSON lines become warnings. A failing tool exits the plugin."""
+def run_tool(
+    cmd: list[str], stdin: str | None = None, on_stderr: Callable[[str], None] | None = None
+) -> Iterator[dict]:
+    """Yield each JSON line the tool prints. Non-JSON lines become warnings. A failing tool exits the plugin.
+
+    The tool's stderr is always passed on to the plugin's own stderr (the runner keeps its tail), success or not:
+    a tool that skipped checks often says so only there. on_stderr gets the whole of it to read.
+    """
     fixture = os.environ.get("NYX_FIXTURE")
     if fixture:
         with open(fixture, encoding="utf-8") as f:
             yield from _parse(f.read().splitlines())
+        if err_fixture := os.environ.get("NYX_FIXTURE_STDERR"):
+            with open(err_fixture, encoding="utf-8") as f:
+                _stderr(f.read(), on_stderr)
         return
     # Stream stdout so events reach the platform while the tool is still working. stderr goes to a file in /tmp
     # (the only writable place in the sandbox) so a chatty tool cannot block on a full pipe.
@@ -67,10 +76,17 @@ def run_tool(cmd: list[str], stdin: str | None = None) -> Iterator[dict]:
             proc.stdin.close()
         yield from _parse(proc.stdout)
         code = proc.wait()
+        err.seek(0)
+        _stderr(err.read(), on_stderr)
         if code != 0:
-            err.seek(0)
-            print(err.read()[-4000:], file=sys.stderr)
             raise SystemExit(code)
+
+
+def _stderr(text: str, on_stderr: Callable[[str], None] | None) -> None:
+    if text:
+        print(text[-4000:], file=sys.stderr, flush=True)
+    if on_stderr is not None:
+        on_stderr(text)
 
 
 def _parse(lines) -> Iterator[dict]:
