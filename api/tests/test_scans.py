@@ -593,3 +593,169 @@ def _by_plugin(runs):
     for pid, r in runs:
         out.setdefault(pid, []).append(r)
     return out
+
+
+# --- speed without losing coverage: per-IP budget, nuclei shards, no redirects or SSH to web plugins ---
+
+
+def test_a_run_gets_its_share_of_the_ip_budget_and_gives_it_back(world, monkeypatch):
+    from app import runs
+    from app.budget import IpBudget
+
+    budget = IpBudget(16)
+    budget.acquire(["1.2.3.4"], 10)  # another run on the same server holds 10
+    monkeypatch.setattr(runs, "BUDGET", budget)
+    monkeypatch.setattr(runs, "target_ips", lambda targets: ["1.2.3.4"])
+    scan = new_scan(["t.http"])
+    run = add_run(scan, "t.http", [{"type": "domain", "value": "example.com"}])
+    world.lines = [trailer(0)]
+    execute_run(run, world)
+    assert world.calls[0]["input"]["rate_limit"] == 6  # the template's 10 wanted, 6 left of 16
+    assert budget.used == {"1.2.3.4": 10}  # its own share is back
+
+
+def test_plugins_that_find_targets_ask_for_their_share_first(world, monkeypatch):
+    from app import runs
+
+    asked = []
+
+    class Budget:
+        used: dict = {}
+
+        def acquire(self, ips, want, cancelled, first=False):
+            asked.append(first)
+            return want
+
+        def release(self, ips, got):
+            pass
+
+    monkeypatch.setattr(runs, "BUDGET", Budget())
+    monkeypatch.setattr(runs, "target_ips", lambda targets: ["1.2.3.4"])
+    scan = new_scan(["t.http"])
+    run = add_run(scan, "t.http", [{"type": "domain", "value": "example.com"}])
+    world.lines = [trailer(0)]
+    execute_run(run, world)
+    with SessionLocal() as db:
+        version = db.get(PluginVersion, db.get(PluginRun, run).plugin_version_id)
+        version.manifest = {**version.manifest, "io": {**version.manifest["io"], "produces": ["finding", "log"]}}
+        db.commit()
+    run = add_run(scan, "t.http", [{"type": "domain", "value": "example.com"}])
+    world.lines = [trailer(0)]
+    execute_run(run, world)
+    assert asked == [True, False]  # assets (httpx, katana) first; findings only (nuclei) after
+
+
+def test_passive_plugins_do_not_touch_the_target_and_take_no_share(world, monkeypatch):
+    from app import runs
+    from app.budget import IpBudget
+
+    budget = IpBudget(16)
+    budget.acquire(["1.2.3.4"], 16)
+    monkeypatch.setattr(runs, "BUDGET", budget)
+    monkeypatch.setattr(runs, "target_ips", lambda targets: ["1.2.3.4"])
+    scan = new_scan(["t.sub"])
+    run = add_run(scan, "t.sub", [{"type": "domain", "value": "example.com"}])
+    world.lines = [trailer(0)]
+    execute_run(run, world)  # would wait forever if it asked
+    assert world.calls[0]["input"]["rate_limit"] == 10
+
+
+def test_a_run_cancelled_while_it_waits_for_a_share_never_starts(world, monkeypatch):
+    from app import runs
+    from app.budget import IpBudget
+
+    budget = IpBudget(16)
+    budget.acquire(["1.2.3.4"], 16)
+    monkeypatch.setattr(runs, "BUDGET", budget)
+    monkeypatch.setattr(runs, "target_ips", lambda targets: ["1.2.3.4"])
+    scan = new_scan(["t.http"])
+    run = add_run(scan, "t.http", [{"type": "domain", "value": "example.com"}])
+    execute_run(run, world, cancelled=lambda: True)
+    assert world.calls == []
+    with SessionLocal() as db:
+        r = db.get(PluginRun, run)
+        assert (r.status, r.finished_at is not None) == ("CANCELLED", True)
+
+
+def _shards(plugin_id, n):
+    with SessionLocal() as db:
+        v = db.scalar(select(PluginVersion).where(PluginVersion.plugin_id == plugin_id))
+        v.manifest = {**v.manifest, "limits": {**v.manifest["limits"], "shards": n}}
+        db.commit()
+
+
+def test_a_sharded_plugin_gets_one_run_per_shard_on_the_same_targets(world):
+    _shards("t.http", 3)
+    scan = new_scan(["t.http"])
+    plan(scan)
+    rs = sorted((r for _, r in runs_of(scan)), key=lambda r: r.shard)
+    assert [r.shard for r in rs] == [0, 1, 2]
+    assert all(r.targets == [{"type": "domain", "value": "example.com"}] for r in rs)
+    world.lines = [trailer(0)]
+    execute_run(rs[1].id, world)
+    assert world.calls[0]["input"]["shard"] == {"index": 1, "of": 3}
+
+
+def test_an_unsharded_plugin_gets_one_run_and_no_shard(world):
+    scan = new_scan(["t.http"])
+    plan(scan)
+    (r,) = [r for _, r in runs_of(scan)]
+    assert r.shard is None
+    world.lines = [trailer(0)]
+    execute_run(r.id, world)
+    assert "shard" not in world.calls[0]["input"]
+
+
+def web(value, status, location=None):
+    """An httpx http_service event with its status and redirect target."""
+
+    def line(body):
+        doc = json.loads(asset("http_service", value)(body))
+        doc["data"] |= {"status_code": status, **({"location": location} if location else {})}
+        return json.dumps(doc)
+
+    return line
+
+
+def test_redirects_to_https_or_a_known_url_are_not_scanned_again(chain):
+    scan = new_scan(["t.sub", "t.ports", "t.http", "t.web"], max_depth=3)
+    step(chain, scan, "t.sub", {"type": "domain", "value": "example.com"},
+         asset("subdomain", "a.example.com"), asset("subdomain", "www.example.com"))  # fmt: skip
+    step(chain, scan, "t.http", {"type": "service", "value": "example.com:443"}, web("https://example.com", 200))
+    step(
+        chain,
+        scan,
+        "t.http",
+        {"type": "service", "value": "a.example.com:80"},
+        web("http://a.example.com", 308, "https://a.example.com/"),  # http -> https, same host: the https one
+        web("http://example.com", 301, "https://example.com/"),  # its https twin is known already
+        web("https://www.example.com", 301, "https://example.com/"),
+    )  # fmt: skip  a 301 to a known URL
+    t = targets_of(scan)
+    urls = sorted(v for k, v in t if k == "url")
+    assert urls == ["https://a.example.com", "https://example.com"]
+
+
+def test_redirects_elsewhere_are_still_scanned(chain):
+    """A redirect to another path or an unknown host may be the only way to the app (M2): kept."""
+    scan = new_scan(["t.sub", "t.ports", "t.http", "t.web"], max_depth=3)
+    step(
+        chain,
+        scan,
+        "t.http",
+        {"type": "service", "value": "example.com:80"},
+        web("http://example.com", 302, "https://example.com/login"),  # another path
+        web("https://a.example.com", 301, "https://b.example.com/"),  # a host the scan does not know
+        web("https://d.example.com", 302, "https://example.com/"),
+    )  # fmt: skip  not permanent, keep
+    urls = sorted(v for k, v in targets_of(scan) if k == "url")
+    assert urls == ["http://example.com", "https://a.example.com", "https://d.example.com"]
+
+
+def test_non_web_ports_do_not_become_service_targets(world):
+    scan = new_scan(["t.sub"])
+    run = add_run(scan, "t.sub", [{"type": "domain", "value": "example.com"}])
+    world.lines = [asset("port", "a.example.com:22"), asset("port", "a.example.com:3306"),
+                   asset("port", "a.example.com:8443"), trailer(0)]  # fmt: skip
+    execute_run(run, world)
+    assert sorted(v for k, v in targets_of(scan) if k == "service") == ["a.example.com:8443"]

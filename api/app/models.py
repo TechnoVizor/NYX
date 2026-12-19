@@ -120,6 +120,8 @@ class PluginRun(Base):
     stderr: Mapped[str | None] = mapped_column(Text)
     # What the plugin said it could not check (log events with coverage=incomplete). Non-empty: not a clean pass.
     warnings: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    # Which slice of a sharded plugin's checks this run does (manifest limits.shards); None: all of them.
+    shard: Mapped[int | None] = mapped_column(Integer)
 
 
 class PluginEvent(Base):

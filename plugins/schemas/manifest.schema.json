@@ -231,6 +231,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        },
+        "shards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },

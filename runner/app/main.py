@@ -28,7 +28,7 @@ from app.sandbox import (
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="NYX_RUNNER_")
     token: str = ""
-    max_runs: int = 4
+    max_runs: int = 8  # compose sets it from NYX_SLOTS, the same number the worker's batch slots use
     # Addresses no plugin may reach in any mode, e.g. this server's public IP (space-separated IPs/CIDRs).
     egress_deny: str = ""
     # The stack's interactsh server: its name on its own network, which only the firewalls of plugins whose manifest

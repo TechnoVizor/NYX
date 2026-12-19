@@ -15,6 +15,10 @@ x-api-env: &api-env
   # Plugin image names: nyx-plugin/<tool>:<version>. A second stack on this Docker host sets its own prefix for
   # both the build (--profile plugins) and the API, so it never retags the images another stack runs.
   NYX_PLUGIN_IMAGE_PREFIX: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}
+  # Plugin runs at once (worker batch slots = runner slots below) and the requests per second one target IP may
+  # take from all runs together. A small single server dropped out of scans at ~600.
+  NYX_SLOTS: ${NYX_SLOTS:-8}
+  NYX_IP_RATE_BUDGET: ${NYX_IP_RATE_BUDGET:-300}
 
 services:
   postgres:
@@ -115,6 +119,7 @@ services:
     environment:
       NYX_RUNNER_TOKEN: ${NYX_RUNNER_TOKEN:-nyx-local-runner-token}
       NYX_RUNNER_EGRESS_DENY: ${NYX_RUNNER_EGRESS_DENY:-}  # e.g. this server's public IP; see README
+      NYX_RUNNER_MAX_RUNS: ${NYX_SLOTS:-8}
       # Where nuclei's OAST server lives (service "oast" below). The runner attaches only the firewalls of plugins
       # whose manifest asks for OAST to this network, and the firewall resolves its name on every run.
       NYX_RUNNER_OAST_NETWORK: ${COMPOSE_PROJECT_NAME}_oast

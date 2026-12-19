@@ -62,6 +62,8 @@ def clean(monkeypatch):
                 {"n": name, "d": description, "ids": ids, "cfg": json.dumps(cfg)},
             )
     monkeypatch.setattr(settings, "allow_signup", False)
+    # No DNS from tests: runs budget by name. tests/test_budget.py covers resolution, test_scans the budget itself.
+    monkeypatch.setattr("app.runs.target_ips", lambda targets: [])
 
 
 @pytest.fixture
@@ -146,10 +148,11 @@ class FakeTemporal:
         self.drive, self.down, self.handle_error = True, False, None
         self.started, self.signals, self.cancelled = [], [], []
 
-    async def start_workflow(self, workflow, scan_id, *, id, task_queue):
+    async def start_workflow(self, workflow, *, args, id, task_queue):
         if self.down:
             raise RuntimeError("temporal is down")
-        assert (workflow, id, task_queue) == ("ScanWorkflow", f"scan-{scan_id}", "nyx-scans")
+        scan_id, slots = args  # the workflow gets its in-flight limit as input: changing it stays deterministic
+        assert (workflow, id, task_queue, slots) == ("ScanWorkflow", f"scan-{scan_id}", "nyx-scans", settings.slots)
         self.started.append(scan_id)
         if self.drive:
             drive_scan(scan_id)

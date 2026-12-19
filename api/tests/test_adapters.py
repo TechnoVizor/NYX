@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.contract import validate_event
 
@@ -246,7 +247,7 @@ def test_nuclei_warnings_lose_coverage_only_when_checks_are_lost(line, loses):
     assert (lost, other) == (([line], []) if loses else ([], [line]))
 
 
-# nuclei 3.11.1 on target.example (scan 8a9d0833): a host that times out is dropped at INF level, the rest of the
+# nuclei 3.11.1 on a real VPS (scan 8a9d0833): a host that times out is dropped at INF level, the rest of the
 # templates never run against it, and the scan still says "Scan completed".
 UNRESPONSIVE = """\
 [INF] Skipped d.example.com:443 from target list as found unresponsive permanently: cause="i/o timeout" address=d.example.com:443 chain="got err while executing https://d.example.com/public/x"
@@ -380,3 +381,138 @@ def test_nuclei_reports_lost_coverage_as_events(tmp_path):
     kept = [e["data"] for e in events if e["type"] == "log" and "coverage" not in e["data"]]
     assert [d["message"] for d in kept if d["level"] == "warning"] == _nuclei().problems(NUCLEI_STDERR)[1]
     assert "[WRN] Found 3 templates" in out.stderr  # still forwarded raw for the run's stderr
+
+
+def test_httpx_passes_on_where_a_redirect_goes(tmp_path):
+    rec = {"url": "http://testbed.nyx-lab.test", "input": "testbed.nyx-lab.test", "status_code": 308,
+           "location": "https://testbed.nyx-lab.test/"}  # fmt: skip
+    out = tmp_path / "out.jsonl"
+    out.write_text(json.dumps(rec) + "\n")
+    target = {"type": "domain", "value": "testbed.nyx-lab.test"}
+    nyx_input = {"run_id": "r1", "plugin_id": "projectdiscovery.httpx", "plugin_version": "x", "targets": [target],
+                 "target": target, "config": {}, "rate_limit": 10}  # fmt: skip
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "sdk"), "NYX_FIXTURE": str(out), "NYX_INPUT": json.dumps(nyx_input)}
+    adapter = str(ROOT / "projectdiscovery.httpx" / "adapter.py")
+    done = subprocess.run([sys.executable, adapter], env=env, capture_output=True, text=True, check=True)
+    (svc,) = [json.loads(x) for x in done.stdout.splitlines() if '"asset"' in x]
+    assert (svc["data"]["status_code"], svc["data"]["location"]) == (308, "https://testbed.nyx-lab.test/")
+    assert "-location" in (ROOT / "projectdiscovery.httpx" / "adapter.py").read_text()
+
+
+# --- nuclei shards: disjoint template sets that together are the whole run ---
+
+
+def test_nuclei_shards_split_the_templates_and_the_last_takes_the_rest():
+    m = _nuclei()
+    n = len(m.SHARDS)
+    assert n == yaml.safe_load((ROOT / "projectdiscovery.nuclei" / "plugin.yaml").read_text())["limits"]["shards"]
+    whole = m.command({}, 10)
+    assert whole[whole.index("-t") + 1] == "/templates"
+    named = []
+    for i in range(n):
+        cmd = m.command({}, 10, shard={"index": i, "of": n})
+        ts = [cmd[j + 1] for j, c in enumerate(cmd) if c == "-t"]
+        ets = [cmd[j + 1] for j, c in enumerate(cmd) if c == "-et"]
+        if i < n - 1:
+            assert ets == [] and ts == [f"/templates/{d}" for d in m.SHARDS[i]]
+            named += ts
+        else:  # the rest: everything, minus what the other shards run
+            assert ts == ["/templates"] and sorted(ets) == sorted(named)
+        assert set(m.HARD_TAGS) <= set(cmd[cmd.index("-etags") + 1].split(","))  # every shard keeps the rules
+    assert len(named) == len(set(named))  # no template directory in two shards
+
+
+def test_nuclei_refuses_a_shard_count_it_does_not_know():
+    with pytest.raises(SystemExit):
+        _nuclei().command({}, 10, shard={"index": 0, "of": 7})
+
+
+# --- nuclei: a host it dropped as unresponsive gets one more, slower pass before it counts as lost ---
+
+DROPPED = '[INF] Skipped d.example.com:443 from target list as found unresponsive permanently: cause="i/o timeout"\n'
+
+
+def _drive_nuclei(monkeypatch, targets, stderrs, rate=80, dead=()):
+    """main() in-process with a fake nuclei: one stderr per call, records every command and stdin."""
+    m = _nuclei()
+    calls, events = [], []
+
+    def fake_run_tool(cmd, stdin=None, on_stderr=None):
+        calls.append((cmd, stdin))
+        on_stderr(stderrs[len(calls) - 1])
+        return iter(())
+
+    monkeypatch.setattr(m, "run_tool", fake_run_tool)
+    monkeypatch.setattr(m, "emit", lambda type, data, target=None: events.append((type, data)))
+    monkeypatch.setattr(m, "log", lambda message, level="info": events.append(("log", {"message": message})))
+    monkeypatch.setattr(m, "progress", lambda percent: None)
+    monkeypatch.setattr(m, "oast_skipped", lambda cmd: [])
+    monkeypatch.setattr(m, "RETRY_PAUSE", 0)
+    monkeypatch.setattr(m, "answers", lambda host_port: host_port not in dead)
+    monkeypatch.setattr(m, "TARGETS", targets)
+    monkeypatch.setattr(m, "INPUT", {"rate_limit": rate, "targets": targets})
+    monkeypatch.setattr(m, "CONFIG", {})
+    monkeypatch.setenv("NYX_OAST_SERVER", "")
+    m.main()
+    lost = [d["message"] for t, d in events if t == "log" and d.get("coverage") == "incomplete"]
+    return calls, lost, events
+
+
+TWO_HOSTS = [{"type": "url", "value": "https://d.example.com"}, {"type": "url", "value": "https://e.example.com"},
+             {"type": "endpoint", "value": "https://d.example.com/app/"}]  # fmt: skip
+
+
+def test_nuclei_retries_a_dropped_host_slower_and_it_is_not_lost_when_it_answers(monkeypatch):
+    calls, lost, events = _drive_nuclei(monkeypatch, TWO_HOSTS, [DROPPED, "[INF] Scan completed in 3s.\n"])
+    assert len(calls) == 2
+    (first, _), (again, stdin) = calls
+    assert first[first.index("-rl") + 1] == "80"
+    assert int(again[again.index("-rl") + 1]) < 80  # slower
+    assert stdin.split() == ["https://d.example.com", "https://d.example.com/app/"]  # only that host's targets
+    assert lost == []
+    said = [d["message"] for t, d in events if t == "log"]
+    assert any("d.example.com:443" in s and "again" in s for s in said)  # the retry is on record
+
+
+def test_nuclei_host_dropped_again_is_lost(monkeypatch):
+    calls, lost, _ = _drive_nuclei(monkeypatch, TWO_HOSTS, [DROPPED, DROPPED])
+    assert len(calls) == 2  # once more, not forever
+    assert lost == ["d.example.com:443 stopped answering (i/o timeout): nuclei skipped the rest of its checks there"]
+
+
+def test_nuclei_does_not_retry_a_closed_template_port(monkeypatch):
+    closed = '[INF] Skipped d.example.com:4040 from target list as found unresponsive permanently: cause="port closed or filtered"\n'  # noqa: E501
+    calls, lost, _ = _drive_nuclei(monkeypatch, TWO_HOSTS, [closed])
+    assert len(calls) == 1 and lost == []
+
+
+def test_nuclei_drops_a_host_only_after_many_errors():
+    """nuclei's default (30 errors per host, never reset) dropped a live server after 0.2% timeouts in a long run."""
+    cmd = _nuclei().command({}, 10)
+    assert int(cmd[cmd.index("-mhe") + 1]) >= 150
+
+
+def test_nuclei_a_port_only_a_template_tries_is_not_lost_whatever_nuclei_says(monkeypatch):
+    """A template's own port that times out instead of refusing (nuclei 3.11.1 then names no "port closed" cause)."""
+    other_port = (
+        "[INF] Skipped d.example.com:5814 from target list as found unresponsive permanently: GET "
+        'https://d.example.com:5814/autopass giving up after 2 attempts: Get "https://d.example.com:5814/autopass": '
+        "context deadline exceeded (Client.Timeout exceeded while awaiting headers)\n"
+    )
+    calls, lost, _ = _drive_nuclei(monkeypatch, TWO_HOSTS, [other_port])
+    assert len(calls) == 1 and lost == []
+
+
+def test_nuclei_retry_does_not_drop_the_host_again(monkeypatch):
+    """nuclei 3.11.1 drops a live host "permanently" after a burst of timeouts from one template (CVE-2021-43798:
+    50 threads of raw requests) long before -mhe errors; the retry runs every check, so it must not drop it."""
+    calls, _, _ = _drive_nuclei(monkeypatch, TWO_HOSTS, [DROPPED, "[INF] Scan completed in 3s.\n"])
+    (first, _), (again, _) = calls
+    assert "-mhe" in first and "-nmhe" not in first  # a dead host still leaves the first pass quickly
+    assert "-nmhe" in again and "-mhe" not in again
+
+
+def test_nuclei_does_not_retry_a_host_that_does_not_answer(monkeypatch):
+    calls, lost, _ = _drive_nuclei(monkeypatch, TWO_HOSTS, [DROPPED], dead={"d.example.com:443"})
+    assert len(calls) == 1  # without errors a retry on a dead host would wait out every template
+    assert lost == ["d.example.com:443 stopped answering (i/o timeout): nuclei skipped the rest of its checks there"]

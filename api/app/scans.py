@@ -6,7 +6,7 @@ Plain functions over a Session. The Temporal activities (app/activities.py) are 
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -61,6 +61,40 @@ def _dirs(url: str) -> list[str]:
     return out
 
 
+# Ports where something other than HTTP or TLS answers: httpx (S6) only spends a slot finding nothing there.
+# ponytail: a fixed list of well-known ports; a service probe (nmap -sV, fingerprintx) if odd ports matter.
+NOT_WEB = {21, 22, 23, 25, 53, 110, 111, 135, 139, 143, 445, 1433, 1521, 3306, 3389, 5432, 5900, 6379, 11211, 27017}
+
+
+def _same_url(url: str) -> tuple:
+    """What makes two URLs the same page: https://h:443/ and https://h are one."""
+    parts = urlsplit(url)
+    try:
+        port = parts.port or {"http": 80, "https": 443}.get(parts.scheme.lower())
+    except ValueError:
+        port = None
+    return parts.scheme.lower(), (parts.hostname or "").lower(), port, parts.path.rstrip("/"), parts.query
+
+
+def _past_redirect(url: str, data: dict, known: set[tuple]) -> str | None:
+    """The URL web plugins should scan for this http_service (S3), None when there is nothing new behind it.
+
+    http answering 3xx to its own https: the https one (the same page, known or new). A 301 to a URL the scan
+    already has: nothing. Every other redirect (another path, an unknown host) stays: it may be the only way in (M2).
+    """
+    status, location = data.get("status_code"), data.get("location")
+    if not isinstance(status, int) or not 300 <= status < 400 or not isinstance(location, str) or not location:
+        return url
+    target = urljoin(url, location)
+    here, there = _same_url(url), _same_url(target)
+    if (here[0], there[0]) == ("http", "https") and here[1] == there[1] and here[3:] == there[3:]:
+        parts = urlsplit(target)
+        return urlunsplit(("https", parts.netloc, "" if parts.path == "/" else parts.path, parts.query, ""))
+    if status == 301 and there in known:
+        return None
+    return url
+
+
 def harvest(db: Session, run: PluginRun) -> int:
     """Turn a finished batch's valid asset events into the scan's next targets. Returns how many were new."""
     scan = db.get(Scan, run.scan_id)
@@ -83,18 +117,25 @@ def harvest(db: Session, run: PluginRun) -> int:
         )
     )
     found: list[tuple[dict, int]] = []  # (target, depth) in event order
+    known_urls = {_same_url(v) for t, v in known if t == "url"}
     for payload in payloads:
         data = payload.get("data") or {}
         kind = ASSET_TARGET.get(data.get("kind"))
         if kind is None:
             continue
         value = str(data.get("value", ""))
+        if kind == "url":
+            value = _past_redirect(value, data, known_urls)
+            if value is None:
+                continue
         source = payload.get("target") if isinstance(payload.get("target"), dict) else {}
         source_depth = known.get((source.get("type"), source.get("value")), batch_depth)
         for v in _dirs(value) if kind == "endpoint" else [value]:
             try:
                 t = normalized_target(kind, v)
             except ValueError:
+                continue
+            if kind == "service" and int(t["value"].rsplit(":", 1)[1]) in NOT_WEB:
                 continue
             host = _host(source)
             found.append((t, source_depth if host is not None and host == _host(t) else source_depth + 1))
@@ -172,19 +213,23 @@ def plan(db: Session, scan_id: uuid.UUID) -> list[str]:
                     continue
                 batches.setdefault(v.id, []).append({"type": target.type, "value": target.value})
             target.routed_at = _now()
+        shards = {v.id: v.manifest["limits"].get("shards", 1) for _, v in plugins}
         for version_id, targets in batches.items():
             for i in range(0, len(targets), BATCH):
-                db.add(
-                    PluginRun(
-                        plugin_version_id=version_id,
-                        scan_id=scan.id,
-                        targets=targets[i : i + BATCH],
-                        status="PENDING",
-                        attempt=0,
-                        requested_by=scan.requested_by,
-                        event_count=0,
+                # A sharded plugin (nuclei) gets one run per slice of its checks, on the same targets, in parallel.
+                for shard in range(shards[version_id]) if shards[version_id] > 1 else [None]:
+                    db.add(
+                        PluginRun(
+                            plugin_version_id=version_id,
+                            scan_id=scan.id,
+                            targets=targets[i : i + BATCH],
+                            status="PENDING",
+                            attempt=0,
+                            requested_by=scan.requested_by,
+                            event_count=0,
+                            shard=shard,
+                        )
                     )
-                )
         db.commit()
     return [
         str(i)

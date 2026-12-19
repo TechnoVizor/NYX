@@ -39,7 +39,11 @@ def workflow_id(scan_id) -> str:
 def start_scan(client, scan_id) -> None:
     from_thread.run(
         functools.partial(
-            client.start_workflow, "ScanWorkflow", str(scan_id), id=workflow_id(scan_id), task_queue=TASK_QUEUE
+            client.start_workflow,
+            "ScanWorkflow",
+            args=[str(scan_id), settings.slots],
+            id=workflow_id(scan_id),
+            task_queue=TASK_QUEUE,
         )
     )
 
