@@ -29,24 +29,36 @@ _PATTERNS = [
     # A PEM private key, whole.
     (
         re.compile(r"-----BEGIN ([A-Z ]*)PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
-        lambda m: f"-----BEGIN {m[1]}PRIVATE KEY----- •••• -----END {m[1]}PRIVATE KEY-----",
+        lambda m, mk: f"-----BEGIN {m[1]}PRIVATE KEY----- •••• -----END {m[1]}PRIVATE KEY-----",
     ),
     # NAME=value, NAME: value, "name": "value" where the name says it is a secret (.env files, JSON, headers).
     (
         re.compile(rf"(?i)(?<![A-Za-z0-9_.-])({_KEY}[A-Za-z0-9_.-]*)([\"']?\s*[=:]\s*[\"']?)([^\s\"'&,;\\<>]+)"),
-        lambda m: f"{m[1]}{m[2]}{mask(m[3])}",
+        lambda m, mk: f"{m[1]}{m[2]}{mk(m[3])}",
     ),
-    (re.compile(r"(?i)\b(bearer\s+)([A-Za-z0-9._~+/=-]+)"), lambda m: f"{m[1]}{mask(m[2])}"),
+    (re.compile(r"(?i)\b(bearer\s+)([A-Za-z0-9._~+/=-]+)"), lambda m, mk: f"{m[1]}{mk(m[2])}"),
     # Token shapes that are secrets wherever they appear.
-    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bxox[abpr]-[A-Za-z0-9-]{10,}"), None),
+    (
+        re.compile(
+            r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bxox[abpr]-[A-Za-z0-9-]{10,}"
+            r"|\bsk-[A-Za-z0-9_-]{20,}"
+        ),
+        None,
+    ),
 ]
 
 
-def mask_secrets(text: str) -> tuple[str, int]:
-    """The text with every secret it recognises masked, and how many it masked."""
+def _full(_value) -> str:
+    return "••••"
+
+
+def mask_secrets(text: str, full: bool = False) -> tuple[str, int]:
+    """The text with every secret it recognises masked, and how many it masked. full: no characters of the secret
+    are kept (for text that leaves the machine); otherwise the first four stay, as the UI shows them."""
+    mk = _full if full else mask
     total = 0
     for pattern, repl in _PATTERNS:
-        text, n = pattern.subn(repl or (lambda m: mask(m[0])), text)
+        text, n = pattern.subn(lambda m, repl=repl: repl(m, mk) if repl else mk(m[0]), text)
         total += n
     return text, total
 

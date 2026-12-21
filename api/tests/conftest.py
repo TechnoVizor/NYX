@@ -40,7 +40,7 @@ PROFILES["Balanced"][2][_m0009.NUCLEI]["severity"] = _m0009.BALANCED_AFTER
 TABLES = (
     "users, sessions, scope_targets, plugins, plugin_versions, plugin_installations, "
     "scans, scan_targets, plugin_runs, plugin_events, assets, findings, finding_occurrences, scan_profiles, "
-    "evidence, finding_evidence"
+    "evidence, finding_evidence, ai_runs"
 )
 
 
