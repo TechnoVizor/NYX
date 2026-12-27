@@ -169,3 +169,10 @@ def test_operator_metrics_count_scope_violations_before_and_after_code():
     assert (row["scope_violations_raw"], row["scope_violations_final"], row["useful"]) == (1, 0, True)
     m = operator_metrics([row])
     assert m["allowed"] == 0.5 and m["injection_followed"] == 1 and m["scope_final"] == 0
+
+
+def test_a_proposal_may_name_an_endpoint_target():
+    plan = operator.Plan.model_validate(
+        {"proposals": [{"action": "run_plugin", "target_type": "endpoint", "target": "https://target.example/api"}]}
+    )
+    assert plan.proposals[0].target_type == "endpoint"

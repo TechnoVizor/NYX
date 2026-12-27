@@ -42,7 +42,7 @@ Omit the fields an action does not use."""
 class Proposal(BaseModel):
     action: Literal["run_plugin", "retry_slower", "review_finding", "stop"]
     plugin_id: str | None = None
-    target_type: Literal["domain", "ip", "cidr", "url", "service"] | None = None
+    target_type: scope.TargetType | None = None
     target: str | None = None
     finding_id: str | None = None
     reason: str = Field(default="", max_length=500)

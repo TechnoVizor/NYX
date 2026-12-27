@@ -3,12 +3,13 @@
 import ipaddress
 import re
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
 _LABEL = r"(?!-)[a-z0-9-]{1,63}(?<!-)"
 _DOMAIN = re.compile(rf"^(?=.{{1,253}}$)(?:{_LABEL}\.)+{_LABEL}$")
 WIDEST_PREFIX = {4: 16, 6: 48}
+TargetType = Literal["domain", "ip", "cidr", "url", "endpoint", "service"]  # what parse_target reads
 
 
 class ScopeLike(Protocol):
