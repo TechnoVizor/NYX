@@ -6,6 +6,7 @@ import pytest
 from app.db import SessionLocal
 from app.registry import sync_plugins
 from app.runner import RunnerError
+from tests.test_scans import add_scope, make_plugins
 
 REPO = Path(__file__).resolve().parents[2] / "plugins"
 
@@ -218,3 +219,74 @@ def test_single_run_is_a_one_plugin_scan(client, runner, plugin, temporal):
     scan = client.get(f"/api/v1/scans/{run['scan_id']}").json()
     assert (scan["plugin_ids"], scan["max_depth"], scan["status"]) == ([plugin], 0, "COMPLETED")
     assert len(client.get(f"/api/v1/scans/{run['scan_id']}/runs").json()) == 1  # found assets are not chained
+
+
+def trailer_with(stderr, code=0):
+    return json.dumps({"runner": {"exit_code": code, "timed_out": False, "stderr_tail": stderr}})
+
+
+def test_stderr_is_kept_when_the_plugin_succeeds(client, runner, plugin):
+    runner.lines = [event, trailer_with("[WRN] something the tool wanted a human to see")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert run["status"] == "SUCCEEDED"
+    assert run["stderr"] == "[WRN] something the tool wanted a human to see"
+
+
+def test_stored_stderr_is_only_the_tail(client, runner, plugin):
+    runner.lines = [trailer_with("x" * 9000 + "END")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert len(run["stderr"]) == 4000 and run["stderr"].endswith("END")
+
+
+def coverage_log(message):
+    def line(body):
+        return event(body, type="log", data={"level": "warning", "message": message, "coverage": "incomplete"})
+
+    return line
+
+
+def test_coverage_warnings_mark_the_run_incomplete(client, runner, plugin):
+    runner.lines = [event, coverage_log("597 templates skipped: OAST unavailable"), trailer_with("")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert run["status"] == "SUCCEEDED"
+    assert (run["coverage_incomplete"], run["warnings"]) == (True, ["597 templates skipped: OAST unavailable"])
+
+
+def test_ordinary_logs_do_not_mark_coverage(client, runner, plugin):
+    plain = lambda b: event(b, type="log", data={"level": "warning", "message": "slow host"})  # noqa: E731
+    runner.lines = [event, plain, trailer_with("")]
+    run = client.get(f"/api/v1/runs/{start(client, plugin).json()['id']}").json()
+    assert (run["coverage_incomplete"], run["warnings"]) == (False, [])
+
+
+@pytest.fixture
+def endpoint_plugins(tmp_path, runner, client, admin):
+    """An active plugin that takes endpoints, one that does not, and example.com in scope for active scanning."""
+    make_plugins(
+        tmp_path, runner, {"t.paths": ("safe_active", ["url", "endpoint"]), "t.urls": ("safe_active", ["url"])}
+    )
+    add_scope(client, "example.com", active=True)
+    runner.lines = [trailer(0)]
+
+
+ENDPOINT = "https://a.example.com/api/v1?id=1#top"
+
+
+def test_endpoint_in_scope_runs_without_its_query(client, runner, endpoint_plugins):
+    r = start(client, "t.paths", ENDPOINT, type="endpoint")
+    assert r.status_code == 202, r.text
+    assert runner.calls[0]["input"]["target"] == {"type": "endpoint", "value": "https://a.example.com/api/v1"}
+
+
+@pytest.mark.parametrize("path", ["/api/v1/plugins/t.paths/runs", "/api/v1/scans"])
+def test_endpoint_out_of_scope_is_refused(client, runner, temporal, endpoint_plugins, path):
+    r = client.post(path, json={"target": {"type": "endpoint", "value": "https://evil-example.com/a.example.com"}})
+    assert r.status_code == 403, r.text
+    assert "not in scope" in r.json()["detail"]
+    assert runner.calls == [] and temporal.started == []
+
+
+def test_plugin_without_endpoint_still_refuses_it(client, runner, endpoint_plugins):
+    r = start(client, "t.urls", ENDPOINT, type="endpoint")
+    assert (r.status_code, r.json()["detail"]) == (422, "t.urls does not accept endpoint targets.")
+    assert runner.calls == []

@@ -4,7 +4,7 @@ export type FindingStatus = "open" | "confirmed" | "false_positive" | "accepted_
 export const findingStatuses: FindingStatus[] = ["open", "confirmed", "false_positive", "accepted_risk", "fixed"];
 
 export type RiskLevel = "passive" | "safe_active" | "active" | "intrusive";
-export type TargetType = "domain" | "ip" | "cidr" | "url" | "service";
+export type TargetType = "domain" | "ip" | "cidr" | "url" | "endpoint" | "service";
 export type Target = { type: TargetType; value: string };
 
 export type PluginSummary = {
@@ -17,6 +17,8 @@ export type RunStatus = "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "TIMED_
 export type PluginRun = {
   id: string; scan_id: string | null; plugin_id: string; plugin_version: string; target: Target; targets: Target[]; attempt: number; status: RunStatus;
   error: string | null; exit_code: number | null; event_count: number;
+  /** What the plugin said it could not check: SUCCEEDED with warnings is not a clean pass. */
+  stderr: string | null; warnings: string[]; coverage_incomplete: boolean;
   created_at: string; started_at: string | null; finished_at: string | null;
 };
 
@@ -46,12 +48,16 @@ export type Scan = {
 };
 export type ScanDetail = Scan & {
   targets_in_scope: number; targets_out_of_scope: number; runs: Partial<Record<RunStatus, number>>;
-  events: number; container_seconds: number; findings_by_severity: Partial<Record<Severity, number>>;
+  events: number; container_seconds: number;
+  /** Vulnerabilities only; info findings are counted apart. */
+  findings_by_severity: Partial<Record<Severity, number>>; findings_info: number; coverage_incomplete_runs: number;
 };
 export type ScanTarget = { type: TargetType; value: string; depth: number; in_scope: boolean; refusal: string | null; source_run_id: string | null };
 export type ScanInput = { target: Target; plugin_ids?: string[]; max_depth?: number; profile_id?: string; plugin_config?: PluginConfig };
 
 export type Page<T> = { items: T[]; total: number };
+/** total leaves info findings out unless asked for by name; info_total counts them under the same filters. */
+export type FindingsPage = Page<FindingRow> & { info_total: number };
 export type AssetRef = { id: string; kind: string; value: string };
 export type FindingRow = {
   id: string; title: string; severity: Severity; status: FindingStatus; plugin_id: string; template_id: string;
@@ -71,7 +77,8 @@ export type Asset = AssetRef & { data: Record<string, unknown>; first_seen: stri
 export type AssetDetail = Asset & { findings: FindingRow[]; scans: Scan[] };
 
 export type Dashboard = {
-  open_by_severity: Record<Severity, number>; open_total: number; assets_total: number; assets_new_7d: number;
+  /** Info findings are not in these: they are facts about an asset, counted in open_info. */
+  open_by_severity: Record<Exclude<Severity, "info">, number>; open_total: number; open_info: number; assets_total: number; assets_new_7d: number;
   findings_per_day: { date: string; count: number; by_severity?: Record<Severity, number> }[]; recent_scans: Scan[];
   top_assets: (AssetRef & { open_findings: number; worst_severity: Severity })[];
 };

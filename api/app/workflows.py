@@ -9,7 +9,8 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, CancelledError, is_cancelled_exception
 from temporalio.workflow import ActivityCancellationType
 
-MAX_IN_FLIGHT = 4  # the runner's slots
+# Workflows started before the limit became an input (one argument): replay must make the same decisions.
+OLD_MAX_IN_FLIGHT = 4
 BATCH_QUEUE_SUFFIX = "-batches"  # batches get their own queue and slots (app/worker.py)
 # A cancel abandons a running short activity (it never heartbeats); app/scans.py makes sure an abandoned
 # plan or set_status that finishes after finalize cannot reopen the scan or leave runs behind.
@@ -48,7 +49,8 @@ class ScanWorkflow:
         return {"paused": self.paused, "in_flight": sorted(self.tasks), "started": len(self.started)}
 
     @workflow.run
-    async def run(self, scan_id: str) -> str:
+    async def run(self, scan_id: str, max_in_flight: int = OLD_MAX_IN_FLIGHT) -> str:
+        """max_in_flight is an input, not a constant here: changing a constant would break workflows in flight."""
         try:
             await self._call("set_status", scan_id, "RUNNING")
             while True:
@@ -59,7 +61,7 @@ class ScanWorkflow:
                     await workflow.wait_condition(lambda: not self.paused)
                     await self._call("set_status", scan_id, "RUNNING")
                 for run_id in await self._call("plan", scan_id):
-                    if run_id not in self.started and len(self.tasks) < MAX_IN_FLIGHT:
+                    if run_id not in self.started and len(self.tasks) < max_in_flight:
                         self.started.add(run_id)
                         self.tasks[run_id] = asyncio.create_task(self._batch(run_id))
                 if not self.tasks:

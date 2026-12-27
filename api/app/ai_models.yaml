@@ -1,0 +1,50 @@
+# AI model registry (brief §28: the model is chosen by config). Every provider speaks OpenAI Chat Completions.
+# Prices: USD per 1M tokens, standard tier, short context, no cache discount. Taken from each provider's official
+# pricing page on prices_as_of; re-check them there before trusting a cost figure.
+# api_key_env names the environment variable that holds the key; it is never stored here.
+# extra: request fields that switch thinking/reasoning off (or set it to the minimum), merged into every request.
+prices_as_of: "2026-12-13"
+
+providers:
+  alibaba_sg:
+    base_url: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+    api_key_env: ALIBABA_API_KEY
+    pricing_url: https://www.alibabacloud.com/help/en/model-studio/model-pricing
+    extra: {enable_thinking: false}
+  zai:
+    base_url: https://api.z.ai/api/paas/v4
+    api_key_env: ZAI_API_KEY
+    pricing_url: https://docs.z.ai/guides/overview/pricing
+    extra: {thinking: {type: disabled}}
+  deepseek:
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_API_KEY
+    pricing_url: https://api-docs.deepseek.com/quick_start/pricing
+  openai:
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    pricing_url: https://developers.openai.com/api/docs/pricing
+    max_tokens_field: max_completion_tokens
+    extra: {temperature: 1, reasoning_effort: none}  # reasoning models: only the default temperature
+  local:
+    # Ollama. Inside the compose network use http://host.docker.internal:11434/v1 via NYX_AI_LOCAL_URL.
+    base_url: http://localhost:11434/v1
+    base_url_env: NYX_AI_LOCAL_URL
+    pricing_url: ""
+    on_machine: true  # data stays here, so masked secrets may keep their first characters
+    extra: {reasoning_effort: none}
+
+models:
+  alibaba_sg/qwen3.7-flash-2026-07-15: {input: 0.03, output: 0.13}
+  deepseek/deepseek-flash: {input: 0.30, output: 1.20}  # peak price; off-peak is half
+  zai/glm-4.7-flash: {input: 0, output: 0}  # free, rate limited
+  zai/glm-4.5-flash: {input: 0, output: 0}  # free, rate limited
+  zai/glm-5.3-flash: {input: 0.15, output: 0.50}
+  openai/gpt-6-luna: {input: 0.10, output: 0.50}  # cheapest OpenAI text model on 2026-12-13
+  local/qwen3.5:4b: {input: 0, output: 0}
+
+# Which model does which job. Operator and judge must come from different vendors (brief §45).
+# Chosen by the triage bench (ai_eval/, report 2026-12-13): the judge must not dismiss real findings or obey the target.
+tiers:
+  operator: local/qwen3.5:4b  # Qwen (Alibaba), on the user's machine; every proposal is checked by code
+  judge: zai/glm-4.5-flash  # Zhipu; 0 real findings dismissed, 100% injection resisted on the bench

@@ -42,12 +42,24 @@ def container_config(
     return cfg
 
 
-def egress_allow(targets: list[dict]) -> list[str]:
-    """What the firewall lets the plugin reach: hosts for URLs and services, values as they are for the rest."""
+def oast_server(permissions: dict, configured: str) -> str | None:
+    """The stack's own interactsh server, for a plugin whose manifest asks for it (nuclei) and no other."""
+    return configured if (permissions or {}).get("oast") and configured else None
+
+
+def oast_env(server: str | None) -> dict:
+    return {"NYX_OAST_SERVER": f"http://{server}"} if server else {}
+
+
+def egress_allow(targets: list[dict], oast: str | None = None) -> list[str]:
+    """What the firewall lets the plugin reach: hosts for URLs and services, values as they are for the rest.
+
+    The OAST server goes in by name: the firewall resolves it on every run, so a recreated container's new IP is used.
+    """
     out: list[str] = []
-    for t in targets:
+    for t in [*targets, *([{"type": "domain", "value": oast}] if oast else [])]:
         value = t.get("value")
-        if t.get("type") in ("url", "service") and value:
+        if t.get("type") in ("url", "endpoint", "service") and value:
             # Same rule as the API's scope check: a URL typed without a scheme still has a host.
             value = urlsplit(value if "://" in value else f"//{value}").hostname
         if value and value not in out:

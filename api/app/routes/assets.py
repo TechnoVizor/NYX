@@ -4,9 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 
-from app.findings import OPEN
+from app.findings import OPEN, SEVERITIES, VULN_SEVERITIES
 from app.models import Asset, Finding, Scan, ScanTarget, User
-from app.routes.findings import RANK, evidenced, occurrences_count, row
+from app.routes.findings import RANK, _many, evidenced, occurrences_count, row
 from app.routes.scans import ScanOut
 from app.security import DB, current_user
 
@@ -33,7 +33,7 @@ def list_assets(
         where.append(Asset.value.icontains(q, autoescape=True))
     open_count = (
         select(func.count())
-        .where(Finding.asset_id == Asset.id, Finding.status.in_(OPEN))
+        .where(Finding.asset_id == Asset.id, Finding.status.in_(OPEN), Finding.severity != "info")
         .correlate(Asset)
         .scalar_subquery()
     )
@@ -45,15 +45,20 @@ def list_assets(
 
 
 @router.get("/{asset_id}")
-def get_asset(asset_id: uuid.UUID, db: DB, _: Anyone):
+def get_asset(asset_id: uuid.UUID, db: DB, _: Anyone, severity: str | None = None):
     a = db.get(Asset, asset_id)
     if a is None:
         raise HTTPException(404, "No such asset.")
+    # As in the findings list: info only when asked for by name, counted apart.
+    sev = _many(severity, SEVERITIES, "severity") or VULN_SEVERITIES
     findings = db.execute(
         select(Finding, occurrences_count(), evidenced())
-        .where(Finding.asset_id == a.id)
+        .where(Finding.asset_id == a.id, Finding.severity.in_(sev))
         .order_by(RANK, Finding.last_seen.desc(), Finding.id)
     ).all()
+    info_total = db.scalar(
+        select(func.count()).select_from(Finding).where(Finding.asset_id == a.id, Finding.severity == "info")
+    )
     seen_in = select(ScanTarget.scan_id).where(ScanTarget.value == a.value)
     scans = db.scalars(
         select(Scan)
@@ -61,8 +66,14 @@ def get_asset(asset_id: uuid.UUID, db: DB, _: Anyone):
         .order_by(Scan.created_at.desc())
         .limit(20)
     )
+    open_findings = db.scalar(
+        select(func.count())
+        .select_from(Finding)
+        .where(Finding.asset_id == a.id, Finding.status.in_(OPEN), Finding.severity != "info")
+    )
     return {
-        **_out(a, sum(f.status in OPEN for f, _, _ in findings)),
+        **_out(a, open_findings),
+        "info_total": info_total,
         "findings": [row(f, a, n, e) for f, n, e in findings],
         "scans": [ScanOut.model_validate(s) for s in scans],
     }

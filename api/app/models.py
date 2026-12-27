@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -116,6 +118,12 @@ class PluginRun(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
     event_count: Mapped[int] = mapped_column(Integer, default=0)
+    # The tail of the plugin's stderr, kept whatever the exit code: tools often report skipped checks only there.
+    stderr: Mapped[str | None] = mapped_column(Text)
+    # What the plugin said it could not check (log events with coverage=incomplete). Non-empty: not a clean pass.
+    warnings: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    # Which slice of a sharded plugin's checks this run does (manifest limits.shards); None: all of them.
+    shard: Mapped[int | None] = mapped_column(Integer)
 
 
 class PluginEvent(Base):
@@ -274,3 +282,30 @@ class FindingEvidence(Base):
     finding_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("findings.id", ondelete="CASCADE"), primary_key=True)
     evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"), primary_key=True)
     event_seq: Mapped[int] = mapped_column(Integer)
+
+
+class AiRun(Base):
+    """One AI call (brief §29): who answered, on what prompt (its hash; the prompt is not kept), at what price."""
+
+    __tablename__ = "ai_runs"
+    __table_args__ = (
+        CheckConstraint("status in ('ok', 'invalid', 'error')", name="ai_runs_status_check"),
+        Index("ix_ai_runs_created_at", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4, server_default=func.gen_random_uuid())
+    task: Mapped[str] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(120))
+    prompt_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(8))
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer)
+    prompt_tokens: Mapped[int] = mapped_column(Integer)
+    completion_tokens: Mapped[int] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8))
+    output: Mapped[dict | None] = mapped_column(JSONB)
+    scan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("scans.id", ondelete="SET NULL"), index=True)
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("findings.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

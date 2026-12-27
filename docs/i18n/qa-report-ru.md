@@ -57,7 +57,7 @@ Found in this QA pass and fixed:
 
 - Sign-in: "Terms" and "Privacy Policy" both link to `/legal#privacy`. Proposed: give Terms its own anchor.
 - Sign-in says "Scan only what you own", while the consent text allows authorised targets. Proposed: "Scan only what you are allowed to".
-- Breadcrumb "Evidence" links to `/app/evidence`, which has no page (404). Existed before this change.
+- ~~Breadcrumb "Evidence" links to `/app/evidence`, which has no page (404).~~ Fixed: evidence sits under its scan's Evidence tab.
 
 English changes made on purpose: "Foto:" became "Photo:"; times and sizes now come from `Intl` ("45 min. ago", "Oct 11"); tab titles are sentence case.
 

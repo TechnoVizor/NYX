@@ -12,6 +12,13 @@ x-api-env: &api-env
   NYX_MINIO_ENDPOINT: minio:9000
   NYX_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-nyx}
   NYX_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-nyx-local-minio-secret}
+  # Plugin image names: nyx-plugin/<tool>:<version>. A second stack on this Docker host sets its own prefix for
+  # both the build (--profile plugins) and the API, so it never retags the images another stack runs.
+  NYX_PLUGIN_IMAGE_PREFIX: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}
+  # Plugin runs at once (worker batch slots = runner slots below) and the requests per second one target IP may
+  # take from all runs together. A small single server dropped out of scans at ~600.
+  NYX_SLOTS: ${NYX_SLOTS:-8}
+  NYX_IP_RATE_BUDGET: ${NYX_IP_RATE_BUDGET:-300}
 
 services:
   postgres:
@@ -112,6 +119,10 @@ services:
     environment:
       NYX_RUNNER_TOKEN: ${NYX_RUNNER_TOKEN:-nyx-local-runner-token}
       NYX_RUNNER_EGRESS_DENY: ${NYX_RUNNER_EGRESS_DENY:-}  # e.g. this server's public IP; see README
+      NYX_RUNNER_MAX_RUNS: ${NYX_SLOTS:-8}
+      # Where nuclei's OAST server lives (service "oast" below). The runner attaches only the firewalls of plugins
+      # whose manifest asks for OAST to this network, and the firewall resolves its name on every run.
+      NYX_RUNNER_OAST_NETWORK: ${COMPOSE_PROJECT_NAME}_oast
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     # No ports, and only the API shares a network with it.
@@ -121,6 +132,24 @@ services:
       interval: 3s
       retries: 20
 
+  oast:
+    # The stack's own interactsh server, so nuclei runs its out-of-band templates ({{interactsh-url}}) instead of
+    # skipping them. Alone on an internal network: no ports, no way out, and only nuclei's firewall joins it (the
+    # runner does that per run). Templates that match on the target's answer work; callbacks from targets on the
+    # internet cannot reach it (that needs a public OAST server, not set up here). Pinned by digest (v1.4.1).
+    image: projectdiscovery/interactsh-server@sha256:246d8988fed0cfefb28f904c4e1ec4a6bb4b6931288d10794a31577687f02471
+    command: ["-domain", "oast.nyx.internal", "-ip", "127.0.0.1", "-skip-acme", "-duc"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/root:size=16m"]  # certmagic's storage, even with ACME skipped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]  # ports 25, 53, 80, 389 as root inside
+    security_opt: ["no-new-privileges"]
+    mem_limit: 128m
+    networks:
+      oast:
+        aliases: [oast.nyx.internal]  # a dotted name: the interactsh client refuses a bare "oast"
+
   egress:
     # The per-run egress firewall the runner puts in front of every networked plugin.
     profiles: ["plugins"]
@@ -129,48 +158,48 @@ services:
 
   plugin-subfinder:
     profiles: ["plugins"]
-    image: nyx-plugin/subfinder:2.16.0
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/subfinder:2.16.0
     build: {context: ./plugins, dockerfile: projectdiscovery.subfinder/Dockerfile}
 
   plugin-dnsx:
     profiles: ["plugins"]
-    image: nyx-plugin/dnsx:1.3.1
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/dnsx:1.3.1
     build: {context: ./plugins, dockerfile: projectdiscovery.dnsx/Dockerfile}
 
   plugin-httpx:
     profiles: ["plugins"]
-    image: nyx-plugin/httpx:1.12.0
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/httpx:1.12.0
     build: {context: ./plugins, dockerfile: projectdiscovery.httpx/Dockerfile}
 
   plugin-nuclei:
     profiles: ["plugins"]
-    image: nyx-plugin/nuclei:3.11.1
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/nuclei:3.11.1
     build: {context: ./plugins, dockerfile: projectdiscovery.nuclei/Dockerfile}
 
   plugin-naabu:
     profiles: ["plugins"]
-    image: nyx-plugin/naabu:2.6.1
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/naabu:2.6.1
     build: {context: ./plugins, dockerfile: projectdiscovery.naabu/Dockerfile}
 
   plugin-tlsx:
     profiles: ["plugins"]
-    image: nyx-plugin/tlsx:1.4.0
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/tlsx:1.4.0
     build: {context: ./plugins, dockerfile: projectdiscovery.tlsx/Dockerfile}
 
   plugin-katana:
     profiles: ["plugins"]
-    image: nyx-plugin/katana:1.8.0
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/katana:1.8.0
     build: {context: ./plugins, dockerfile: projectdiscovery.katana/Dockerfile}
 
   plugin-gau:
     profiles: ["plugins"]
-    image: nyx-plugin/gau:2.2.4
+    image: ${NYX_PLUGIN_IMAGE_PREFIX:-nyx-plugin}/gau:2.2.4
     build: {context: ./plugins, dockerfile: lc.gau/Dockerfile}
 
   testbed:
     # Local lab target: add scope "nyx-lab.test" (active allowed) and scan testbed.nyx-lab.test.
-    # lab/testbed serves a fake /.git/config, /.env, a directory listing, a self-signed certificate on 443
-    # and a few pages to crawl.
+    # lab/testbed serves a fake /.git/config, /.env, a directory listing, a self-signed certificate on 443,
+    # a fake Grafana CVE-2025-4123 redirect and a few pages to crawl. What each must produce: lab/ground-truth.json.
     profiles: ["lab"]
     image: nyx-lab/testbed:1
     build: {context: ./lab/testbed}
@@ -188,6 +217,8 @@ volumes:
 
 networks:
   runner: {}
+  oast:
+    internal: true
   # Created by the runner at startup (it also checks before every run), so it exists whether or not compose made it.
   nyx-plugins:
     name: nyx-plugins

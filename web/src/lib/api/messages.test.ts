@@ -14,3 +14,6 @@ test("known API sentences map to a key and their values", () => {
 });
 
 test("a sentence the web does not know stays as the API wrote it", () => assert.equal(apiMessage("Something new from the API."), null));
+
+test("a partial scan's coverage sentence is translated", () =>
+  assert.deepEqual(apiMessage("Coverage incomplete: 3 plugin runs reported checks they could not run."), { key: "api.coverageIncomplete", values: { count: "3" } }));

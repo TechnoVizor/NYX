@@ -14,10 +14,9 @@ from app.workflows import BATCH_QUEUE_SUFFIX, ScanWorkflow
 TASK_QUEUE = "nyx-scans"
 
 
-BATCH_SLOTS = 4  # = the runner's slots: extra batches wait in Temporal instead of bouncing off the runner's 429
-
-
-def build_workers(client: Client, task_queue: str, control: list, batch: list, executor=None) -> list[Worker]:
+def build_workers(
+    client: Client, task_queue: str, control: list, batch: list, executor=None, slots: int | None = None
+) -> list[Worker]:
     """The workflow and its short activities on one queue, batches on their own with as many slots as the runner.
 
     Separate slots keep pause, cancel and other scans moving while every batch slot is busy.
@@ -36,7 +35,8 @@ def build_workers(client: Client, task_queue: str, control: list, batch: list, e
             task_queue=task_queue + BATCH_QUEUE_SUFFIX,
             activities=batch,
             activity_executor=executor,
-            max_concurrent_activities=BATCH_SLOTS,
+            # = the runner's slots: extra batches wait in Temporal instead of bouncing off the runner's 429
+            max_concurrent_activities=slots or settings.slots,
         ),
     ]
 

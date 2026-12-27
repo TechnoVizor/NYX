@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import case, exists, func, or_, select
 
-from app.findings import SENSITIVE, SEVERITIES, STATUSES, masked, masked_event
+from app.findings import SENSITIVE, SEVERITIES, STATUSES, VULN_SEVERITIES, masked, masked_event
 from app.models import Asset, Evidence, Finding, FindingEvidence, FindingOccurrence, PluginEvent, Scan, User
 from app.security import DB, current_user, require_role
 
@@ -120,8 +120,7 @@ def list_findings(
     after: Annotated[int, Query(ge=0)] = 0,
 ):
     where = []
-    if sev := _many(severity, SEVERITIES, "severity"):
-        where.append(Finding.severity.in_(sev))
+    sev = _many(severity, SEVERITIES, "severity")
     if st := _many(status, STATUSES, "status"):
         where.append(Finding.status.in_(st))
     if plugin_id:
@@ -132,6 +131,8 @@ def list_findings(
         where.append(
             or_(*(c.icontains(q, autoescape=True) for c in (Finding.title, Finding.template_id, Finding.matched_at)))
         )
+    info_total = db.scalar(select(func.count()).select_from(Finding).where(*where, Finding.severity == "info"))
+    where.append(Finding.severity.in_(sev or VULN_SEVERITIES))
     total = db.scalar(select(func.count()).select_from(Finding).where(*where))
     rows = db.execute(
         select(Finding, Asset, occurrences_count(), evidenced())
@@ -141,7 +142,7 @@ def list_findings(
         .offset(after)
         .limit(PAGE)
     ).all()
-    return {"items": [row(*r) for r in rows], "total": total}
+    return {"items": [row(*r) for r in rows], "total": total, "info_total": info_total}
 
 
 @router.get("/{finding_id}")

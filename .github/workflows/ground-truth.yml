@@ -1,0 +1,23 @@
+name: ground-truth
+# A Balanced scan of the lab testbed must find everything in lab/ground-truth.json (~10 min with the image builds).
+# Manual for now: it builds every plugin image and runs a real scan, too slow for every pull request.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testbed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose --profile plugins build
+      # compose.dev.yml publishes the API on 127.0.0.1:8000 for the check below
+      - run: docker compose -f docker-compose.yml -f compose.dev.yml up -d --build --wait api worker oast
+      # after the runner: it creates the nyx-plugins network the testbed joins
+      - run: docker compose --profile lab up -d --build testbed
+      - run: python3 lab/ground_truth.py --api http://127.0.0.1:8000
+      - if: failure()
+        run: docker compose logs --tail 200 worker runner

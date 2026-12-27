@@ -22,6 +22,9 @@ from app.models import (
 from app.scope import canonical_url
 
 SEVERITIES = ("critical", "high", "medium", "low", "info")
+# Info findings (versions, missing headers) are facts about an asset, not vulnerabilities: they are kept, but
+# lists and counters leave them out unless asked for by name.
+VULN_SEVERITIES = SEVERITIES[:-1]
 STATUSES = ("open", "confirmed", "false_positive", "accepted_risk", "fixed")
 OPEN = ("open", "confirmed")
 LINKABLE = ("http_service", "port", "subdomain", "domain", "ip")

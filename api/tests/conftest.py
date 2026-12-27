@@ -23,15 +23,24 @@ from app.config import settings  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 
-# TRUNCATE users ... CASCADE empties scan_profiles too (created_by), so clean() re-seeds the built-ins as of 0007.
-_spec = importlib.util.spec_from_file_location("m0007", "alembic/versions/0007_profiles_4b.py")
-_m0007 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_m0007)
+
+def _migration(name: str):
+    spec = importlib.util.spec_from_file_location(name, f"alembic/versions/{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# TRUNCATE users ... CASCADE empties scan_profiles too (created_by), so clean() re-seeds the built-ins as of head:
+# 0007's rows with 0009's change (Balanced keeps info findings).
+_m0007, _m0009 = _migration("0007_profiles_4b"), _migration("0009_coverage")
+PROFILES = json.loads(json.dumps(_m0007.PROFILES))
+PROFILES["Balanced"][2][_m0009.NUCLEI]["severity"] = _m0009.BALANCED_AFTER
 
 TABLES = (
     "users, sessions, scope_targets, plugins, plugin_versions, plugin_installations, "
     "scans, scan_targets, plugin_runs, plugin_events, assets, findings, finding_occurrences, scan_profiles, "
-    "evidence, finding_evidence"
+    "evidence, finding_evidence, ai_runs"
 )
 
 
@@ -44,7 +53,7 @@ def migrated():
 def clean(monkeypatch):
     with engine.begin() as c:
         c.execute(text(f"truncate {TABLES} cascade"))
-        for name, (description, ids, cfg) in _m0007.PROFILES.items():
+        for name, (description, ids, cfg) in PROFILES.items():
             c.execute(
                 text(
                     "insert into scan_profiles (name, description, builtin, plugin_ids, plugin_config, max_depth) "
@@ -53,6 +62,8 @@ def clean(monkeypatch):
                 {"n": name, "d": description, "ids": ids, "cfg": json.dumps(cfg)},
             )
     monkeypatch.setattr(settings, "allow_signup", False)
+    # No DNS from tests: runs budget by name. tests/test_budget.py covers resolution, test_scans the budget itself.
+    monkeypatch.setattr("app.runs.target_ips", lambda targets: [])
 
 
 @pytest.fixture
@@ -137,10 +148,11 @@ class FakeTemporal:
         self.drive, self.down, self.handle_error = True, False, None
         self.started, self.signals, self.cancelled = [], [], []
 
-    async def start_workflow(self, workflow, scan_id, *, id, task_queue):
+    async def start_workflow(self, workflow, *, args, id, task_queue):
         if self.down:
             raise RuntimeError("temporal is down")
-        assert (workflow, id, task_queue) == ("ScanWorkflow", f"scan-{scan_id}", "nyx-scans")
+        scan_id, slots = args  # the workflow gets its in-flight limit as input: changing it stays deterministic
+        assert (workflow, id, task_queue, slots) == ("ScanWorkflow", f"scan-{scan_id}", "nyx-scans", settings.slots)
         self.started.append(scan_id)
         if self.drive:
             drive_scan(scan_id)

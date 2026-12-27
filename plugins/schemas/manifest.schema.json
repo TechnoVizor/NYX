@@ -135,6 +135,7 @@
               "ip",
               "cidr",
               "url",
+              "endpoint",
               "service"
             ]
           }
@@ -212,6 +213,10 @@
         },
         "docker_socket": {
           "const": false
+        },
+        "oast": {
+          "type": "boolean",
+          "description": "Reach the stack's own interactsh server for out-of-band checks (nuclei's {{interactsh-url}})."
         }
       }
     },
@@ -226,6 +231,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        },
+        "shards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },

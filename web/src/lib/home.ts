@@ -34,10 +34,10 @@ export function barSeries(days: Dashboard["findings_per_day"]): { bars: Bar[]; m
   return { bars, max: Math.max(1, ...days.map((d) => d.count)) };
 }
 
-export function ring(open: Record<Severity, number>): { severity: Severity; value: number; share: number }[] {
-  const total = Object.values(open).reduce((a, n) => a + n, 0);
+export function ring(open: Partial<Record<Severity, number>>): { severity: Severity; value: number; share: number }[] {
+  const total = Object.values(open).reduce((a, n) => a + (n ?? 0), 0);
   if (!total) return [];
-  return (["critical", "high", "medium", "low", "info"] as const).filter((s) => open[s]).map((s) => ({ severity: s, value: open[s], share: open[s] / total }));
+  return (["critical", "high", "medium", "low", "info"] as const).filter((s) => open[s]).map((s) => ({ severity: s, value: open[s]!, share: open[s]! / total }));
 }
 
 /** What the 30-day bars draw, per severity: the legend must add up to the bars, not to open findings. */

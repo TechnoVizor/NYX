@@ -4,7 +4,9 @@ Plain functions over a Session. The Temporal activities (app/activities.py) are 
 """
 
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -13,17 +15,84 @@ from sqlalchemy.orm import Session
 from app.findings import index
 from app.models import SCAN_FINAL, Plugin, PluginEvent, PluginRun, PluginVersion, Scan, ScanTarget, ScopeTarget
 from app.registry import installed_plugins
-from app.scope import find_entry, normalized_target, refusal
+from app.scope import find_entry, normalized_target, parse_target, refusal
 
 # Asset kinds that are themselves something to scan, and the target type they become. Data types, not tools.
 # An open port becomes a service target (host:port): only plugins that probe services take it, so web plugins see a
 # port only after something confirmed HTTP on it.
-ASSET_TARGET = {"subdomain": "domain", "domain": "domain", "ip": "ip", "http_service": "url", "port": "service"}
+# A crawled or archived endpoint becomes the directories on its path (M8): path-based checks start from a base path
+# (an app mounted under /grafana/), while the file and its query add nothing without fuzzing, which is not run.
+ASSET_TARGET = {
+    "subdomain": "domain",
+    "domain": "domain",
+    "ip": "ip",
+    "http_service": "url",
+    "port": "service",
+    "endpoint": "endpoint",
+}
 MAX_VALUE = 2000  # scan_targets.value
+# Each directory is one more full nuclei pass over its host: measured on the lab stand (rate limit 150, nuclei
+# 3.11.1, default severities) a URL alone took 112 s and the next two directories 195 s more, ~65-100 s each. A
+# nuclei run stops at 1800 s, so few, shallow first (the app's base path), per host across the scan.
+# ponytail: fixed cap; a per-plugin batch size or time budget if hosts with real apps under prefixes need more.
+MAX_ENDPOINT_DIRS = 3
 
 
 def _now():
     return datetime.now(UTC)
+
+
+def _host(target: dict) -> str | None:
+    try:
+        return str(parse_target(target["type"], target["value"])[1])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _dirs(url: str) -> list[str]:
+    """https://h/a/b/c.js -> https://h/a/, https://h/a/b/. The root is the web service itself and is left out."""
+    parts = urlsplit(url)
+    out, path = [], "/"
+    for seg in parts.path.split("/")[1:-1]:
+        if not seg:
+            break
+        path += seg + "/"
+        out.append(urlunsplit((parts.scheme, parts.netloc, path, "", "")))
+    return out
+
+
+# Ports where something other than HTTP or TLS answers: httpx (S6) only spends a slot finding nothing there.
+# ponytail: a fixed list of well-known ports; a service probe (nmap -sV, fingerprintx) if odd ports matter.
+NOT_WEB = {21, 22, 23, 25, 53, 110, 111, 135, 139, 143, 445, 1433, 1521, 3306, 3389, 5432, 5900, 6379, 11211, 27017}
+
+
+def _same_url(url: str) -> tuple:
+    """What makes two URLs the same page: https://h:443/ and https://h are one."""
+    parts = urlsplit(url)
+    try:
+        port = parts.port or {"http": 80, "https": 443}.get(parts.scheme.lower())
+    except ValueError:
+        port = None
+    return parts.scheme.lower(), (parts.hostname or "").lower(), port, parts.path.rstrip("/"), parts.query
+
+
+def _past_redirect(url: str, data: dict, known: set[tuple]) -> str | None:
+    """The URL web plugins should scan for this http_service (S3), None when there is nothing new behind it.
+
+    http answering 3xx to its own https: the https one (the same page, known or new). A 301 to a URL the scan
+    already has: nothing. Every other redirect (another path, an unknown host) stays: it may be the only way in (M2).
+    """
+    status, location = data.get("status_code"), data.get("location")
+    if not isinstance(status, int) or not 300 <= status < 400 or not isinstance(location, str) or not location:
+        return url
+    target = urljoin(url, location)
+    here, there = _same_url(url), _same_url(target)
+    if (here[0], there[0]) == ("http", "https") and here[1] == there[1] and here[3:] == there[3:]:
+        parts = urlsplit(target)
+        return urlunsplit(("https", parts.netloc, "" if parts.path == "/" else parts.path, parts.query, ""))
+    if status == 301 and there in known:
+        return None
+    return url
 
 
 def harvest(db: Session, run: PluginRun) -> int:
@@ -35,7 +104,10 @@ def harvest(db: Session, run: PluginRun) -> int:
             select(ScanTarget.type, ScanTarget.value, ScanTarget.depth).where(ScanTarget.scan_id == scan.id)
         )
     }
-    depth = 1 + max((known.get((t["type"], t["value"]), 0) for t in run.targets), default=0)
+    # Depth counts new hosts. The same host seen again as a port or a URL (naabu -> httpx) stays at its host's
+    # depth, so the https URL of a subdomain is scanned like the subdomain itself (M2). Every step to another host
+    # still costs a level, so max_depth bounds the scan as before.
+    batch_depth = max((known.get((t["type"], t["value"]), 0) for t in run.targets), default=0)
     entries = db.scalars(select(ScopeTarget)).all()
     room = scan.max_targets - len(known)
     new: dict[tuple[str, str], dict] = {}
@@ -44,18 +116,42 @@ def harvest(db: Session, run: PluginRun) -> int:
             PluginEvent.run_id == run.id, PluginEvent.type == "asset", PluginEvent.valid.is_(True)
         )
     )
+    found: list[tuple[dict, int]] = []  # (target, depth) in event order
+    known_urls = {_same_url(v) for t, v in known if t == "url"}
     for payload in payloads:
         data = payload.get("data") or {}
         kind = ASSET_TARGET.get(data.get("kind"))
         if kind is None:
             continue
-        try:
-            t = normalized_target(kind, str(data.get("value", "")))
-        except ValueError:
-            continue
+        value = str(data.get("value", ""))
+        if kind == "url":
+            value = _past_redirect(value, data, known_urls)
+            if value is None:
+                continue
+        source = payload.get("target") if isinstance(payload.get("target"), dict) else {}
+        source_depth = known.get((source.get("type"), source.get("value")), batch_depth)
+        for v in _dirs(value) if kind == "endpoint" else [value]:
+            try:
+                t = normalized_target(kind, v)
+            except ValueError:
+                continue
+            if kind == "service" and int(t["value"].rsplit(":", 1)[1]) in NOT_WEB:
+                continue
+            host = _host(source)
+            found.append((t, source_depth if host is not None and host == _host(t) else source_depth + 1))
+    # Endpoint directories, shallow first and capped per host across the scan's batches.
+    per_host = Counter(_host({"type": t, "value": v}) for t, v in known if t == "endpoint")
+    others = [f for f in found if f[0]["type"] != "endpoint"]
+    dirs = sorted((f for f in found if f[0]["type"] == "endpoint"), key=lambda f: (f[0]["value"].count("/"), f[1]))
+    for t, depth in others + dirs:
         key = (t["type"], t["value"])
         if key in known or key in new or len(key[1]) > MAX_VALUE:
             continue
+        if t["type"] == "endpoint":
+            host = _host(t)
+            if per_host[host] >= MAX_ENDPOINT_DIRS:
+                continue
+            per_host[host] += 1
         if len(new) >= room:
             scan.error = f"Stopped at {scan.max_targets} targets."
             break
@@ -117,19 +213,23 @@ def plan(db: Session, scan_id: uuid.UUID) -> list[str]:
                     continue
                 batches.setdefault(v.id, []).append({"type": target.type, "value": target.value})
             target.routed_at = _now()
+        shards = {v.id: v.manifest["limits"].get("shards", 1) for _, v in plugins}
         for version_id, targets in batches.items():
             for i in range(0, len(targets), BATCH):
-                db.add(
-                    PluginRun(
-                        plugin_version_id=version_id,
-                        scan_id=scan.id,
-                        targets=targets[i : i + BATCH],
-                        status="PENDING",
-                        attempt=0,
-                        requested_by=scan.requested_by,
-                        event_count=0,
+                # A sharded plugin (nuclei) gets one run per slice of its checks, on the same targets, in parallel.
+                for shard in range(shards[version_id]) if shards[version_id] > 1 else [None]:
+                    db.add(
+                        PluginRun(
+                            plugin_version_id=version_id,
+                            scan_id=scan.id,
+                            targets=targets[i : i + BATCH],
+                            status="PENDING",
+                            attempt=0,
+                            requested_by=scan.requested_by,
+                            event_count=0,
+                            shard=shard,
+                        )
                     )
-                )
         db.commit()
     return [
         str(i)
@@ -166,6 +266,11 @@ def finalize(db: Session, scan_id: uuid.UUID, cancelled: bool) -> str:
         status, scan.error = "FAILED", scan.error or "No plugin run succeeded."
     elif scan.error or set(statuses) - {"SUCCEEDED"}:
         status = "PARTIAL"
+    elif lost := db.scalar(
+        select(func.count()).where(PluginRun.scan_id == scan_id, func.jsonb_array_length(PluginRun.warnings) > 0)
+    ):
+        # Every run succeeded, but some skipped checks: green would claim coverage the scan does not have.
+        status, scan.error = "PARTIAL", f"Coverage incomplete: {lost} plugin runs reported checks they could not run."
     else:
         status = "COMPLETED"
     scan.status, scan.finished_at = status, _now()

@@ -64,7 +64,9 @@ class ScanDetailOut(ScanOut):
     runs: dict[str, int]
     events: int
     container_seconds: float
-    findings_by_severity: dict[str, int]
+    findings_by_severity: dict[str, int]  # vulnerabilities only
+    findings_info: int
+    coverage_incomplete_runs: int  # runs that succeeded but reported checks they could not run
 
 
 class ScanTargetOut(BaseModel):
@@ -175,6 +177,15 @@ def get_scan(scan_id: uuid.UUID, db: DB, _: Anyone):
             func.coalesce(func.sum(func.extract("epoch", PluginRun.finished_at - PluginRun.started_at)), 0),
         ).where(PluginRun.scan_id == scan_id)
     ).one()
+    by_sev = dict(
+        db.execute(
+            select(Finding.severity, func.count())
+            .join(FindingOccurrence, FindingOccurrence.finding_id == Finding.id)
+            .where(FindingOccurrence.scan_id == scan_id)
+            .group_by(Finding.severity)
+        ).all()
+    )
+    info = by_sev.pop("info", 0)
     return {
         **ScanOut.model_validate(scan).model_dump(),
         "targets_in_scope": in_scope.get(True, 0),
@@ -182,13 +193,10 @@ def get_scan(scan_id: uuid.UUID, db: DB, _: Anyone):
         "runs": runs,
         "events": int(events),
         "container_seconds": float(seconds),
-        "findings_by_severity": dict(
-            db.execute(
-                select(Finding.severity, func.count())
-                .join(FindingOccurrence, FindingOccurrence.finding_id == Finding.id)
-                .where(FindingOccurrence.scan_id == scan_id)
-                .group_by(Finding.severity)
-            ).all()
+        "findings_by_severity": by_sev,
+        "findings_info": info,
+        "coverage_incomplete_runs": db.scalar(
+            select(func.count()).where(PluginRun.scan_id == scan_id, func.jsonb_array_length(PluginRun.warnings) > 0)
         ),
     }
 

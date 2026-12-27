@@ -107,3 +107,29 @@ def test_0007_adds_the_4b_plugins_to_builtin_profiles_and_round_trips():
         assert "projectdiscovery.naabu" not in profiles()["Balanced"][0]
     finally:
         command.upgrade(cfg, "head")
+
+
+def test_0009_balanced_keeps_info_findings_and_round_trips():
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    def nuclei_severity(name):
+        with engine.begin() as c:
+            cfg = c.scalar(text("select plugin_config from scan_profiles where name = :n"), {"n": name})
+        return cfg["projectdiscovery.nuclei"]["severity"]
+
+    with engine.begin() as c:  # the test database is truncated between tests: put 0007's rows back first
+        c.execute(text("delete from scan_profiles"))
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0005")
+    command.upgrade(cfg, "0008")
+    try:
+        assert "info" not in nuclei_severity("Balanced")
+        command.upgrade(cfg, "0009")
+        assert nuclei_severity("Balanced") == ["info", "low", "medium", "high", "critical"]
+        assert nuclei_severity("Quick") == ["high", "critical"]  # Quick stays the short high-impact pass
+        command.downgrade(cfg, "0008")
+        assert "info" not in nuclei_severity("Balanced")
+    finally:
+        command.upgrade(cfg, "head")

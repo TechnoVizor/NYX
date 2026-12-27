@@ -185,3 +185,23 @@ def test_operators_can_reveal_viewers_cannot(client, data):
         db.commit()
     assert client.get(f"{URL}/{fid}/reveal").status_code == 403
     assert client.get(f"{URL}/{uuid.uuid4()}/reveal").status_code == 403
+
+
+# --- info findings are kept, but never counted or listed as vulnerabilities unless asked for (M3/M4) ---
+
+
+def test_info_findings_are_listed_only_when_asked(client, data):
+    scan, _ = data
+    seed("Grafana version", "info", asset="http://a.example.com", scan=scan)
+    r = client.get(URL).json()
+    assert [f["title"] for f in r["items"]] == ["SQL error", "Git config", "Banner"]
+    assert (r["total"], r["info_total"]) == (3, 1)
+    assert titles(client.get(f"{URL}?severity=info")) == ["Grafana version"]
+    assert titles(client.get(f"{URL}?scan_id={scan}")) == ["SQL error"]
+
+
+def test_scan_detail_counts_info_apart(client, data):
+    scan, _ = data
+    seed("Grafana version", "info", asset="http://a.example.com", scan=scan)
+    d = client.get(f"/api/v1/scans/{scan}").json()
+    assert (d["findings_by_severity"], d["findings_info"]) == ({"critical": 1}, 1)

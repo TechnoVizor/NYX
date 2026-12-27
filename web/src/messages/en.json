@@ -64,6 +64,7 @@
     "ip": "IP address",
     "cidr": "IP range",
     "url": "URL",
+    "endpoint": "Endpoint",
     "service": "Host and port"
   },
   "status": {
@@ -462,7 +463,8 @@
       "refused": "Targets refused (out of scope)",
       "events": "Events"
     },
-    "eventsTitle": "Events"
+    "eventsTitle": "Events",
+    "skippedChecks": "{count, plural, one {# warning about skipped checks} other {# warnings about skipped checks}}"
   },
   "findings": {
     "status": "Status",
@@ -487,7 +489,13 @@
       "lastSeen": "Last seen"
     },
     "unverified": "unverified",
-    "unverifiedTitle": "No stored plugin output backs it"
+    "unverifiedTitle": "No stored plugin output backs it",
+    "tabs": {
+      "label": "Finding kind",
+      "severity": "By severity",
+      "info": "Informational",
+      "infoHint": "Versions, headers and technologies: facts about an asset, not risks on their own."
+    }
   },
   "finding": {
     "loading": "Loading the finding…",
@@ -777,6 +785,75 @@
     "badChars": "Targets cannot contain spaces, line breaks or control characters.",
     "urlRefused": "URLs with @ or backslashes are refused: they can point somewhere other than they look.",
     "noHost": "{value} has no host.",
-    "unknownTargetType": "Unknown target type {type}."
+    "unknownTargetType": "Unknown target type {type}.",
+    "coverageIncomplete": "Coverage incomplete: {count} plugin runs reported checks they could not run."
+  },
+  "outcome": {
+    "verdict": {
+      "completed": "Fully covered",
+      "partial": "Partly covered",
+      "failed": "Nothing was checked",
+      "cancelled": "Cancelled"
+    },
+    "verdictBody": {
+      "completed": "Every plugin run finished, and none reported checks it skipped.",
+      "partial": "Some checks did not run. The findings are real, but the picture is incomplete: no finding on a host listed below does not mean it is clean.",
+      "failed": "No plugin run succeeded, so this scan says nothing about the target.",
+      "cancelled": "The scan was stopped. What finished before that is shown; the rest was not checked."
+    },
+    "lossesTitle": "What was not checked",
+    "lossesCount": "{count, plural, one {# gap} other {# gaps}}",
+    "lossesPending": "{count, plural, one {# run reported skipped checks} other {# runs reported skipped checks}}; the details are loading.",
+    "col": {
+      "where": "Where",
+      "plugin": "Plugin",
+      "reason": "Why"
+    },
+    "more": "+{count} more",
+    "showAll": "Show all {count}",
+    "reason": {
+      "unresponsive": "Stopped answering during the checks; the rest of the checks on this host were skipped.",
+      "unresponsiveCause": "Stopped answering during the checks ({cause}); the rest of the checks on this host were skipped.",
+      "oastMissing": "{count, plural, one {# check needs} other {# checks need}} an OAST server for out-of-band callbacks. None is configured, so they were skipped.",
+      "oastUnreachable": "{count, plural, one {# check needs} other {# checks need}} an OAST server for out-of-band callbacks. It could not be reached, so they were skipped.",
+      "oastRequests": "{count, plural, one {# check request} other {# check requests}} did not run: the OAST client was not ready for out-of-band callbacks.",
+      "run": "The run ended as «{status}»; none of its checks count."
+    },
+    "fixTitle": "What to do",
+    "fix": {
+      "unresponsive": "Host stopped answering: check that it is up, then scan again. If it drops out again, it is probably rate-limiting or blocking the scanner: scan at a quieter time, or ask its owner to allow the scanner's address.",
+      "oast": "Out-of-band checks: they need the stack's OAST service (oast in docker-compose). Ask an admin to check that it runs, then scan again.",
+      "run": "Failed run: open it under Runs to read its events and error, then scan again.",
+      "other": "Plugin warning: open the run under Runs and read the warning in full."
+    },
+    "summaryTitle": "After this scan",
+    "stat": {
+      "targets": "Targets checked",
+      "findings": "Findings",
+      "info": "Informational",
+      "outOfScope": "Found out of scope"
+    },
+    "top": "Most severe",
+    "nextTitle": "Next steps",
+    "next": {
+      "review": "Review the findings, most severe first: {count} in total, {urgent} critical or high.",
+      "clean": "No findings in what was checked. Scan again after the target changes.",
+      "coverage": "Fix what kept checks from running (see What to do above), then scan again. Until then, the hosts listed are not fully checked.",
+      "scope": "{count, plural, one {# target was} other {# targets were}} found outside the scope. If they are yours and you may test them, add them to the scope and scan again.",
+      "info": "{count, plural, one {# informational finding} other {# informational findings}}: versions, headers, technologies. Not a risk on their own, but useful for the asset inventory.",
+      "rescan": "Scan again with the same plugins and settings."
+    },
+    "action": {
+      "review": "Open findings",
+      "coverage": "See the gaps",
+      "scope": "Open targets",
+      "info": "Show informational",
+      "rescan": "Scan again"
+    },
+    "starting": "Starting…"
+  },
+  "homeInfo": {
+    "count": "+{count} informational",
+    "hint": "versions, headers; not counted above"
   }
 }

@@ -72,3 +72,24 @@ def test_repo_manifests_are_valid():
     assert manifests, "no plugins found"
     for p in manifests:
         assert validate_manifest(load_manifest(p)) == [], p
+
+
+def test_only_nuclei_reaches_oast_and_takes_endpoints():
+    from app.contract import load_manifest
+
+    manifests = {p.parent.name: load_manifest(p) for p in REPO.glob("*/plugin.yaml")}
+    assert {k for k, m in manifests.items() if m["permissions"].get("oast")} == {"projectdiscovery.nuclei"}
+    assert {k for k, m in manifests.items() if "endpoint" in m["io"]["accepts"]} == {"projectdiscovery.nuclei"}
+
+
+def test_image_prefix_names_the_stacks_own_plugin_images(tmp_path, runner, monkeypatch):
+    """A second stack built from another branch tags its own plugin images and must not run the shared nyx-plugin/..."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "plugin_image_prefix", "b13nyx-plugin")
+    runner.digests = {"b13nyx-plugin/template:0.1.0": "sha256:own", "nyx-plugin/template:0.1.0": "sha256:shared"}
+    with SessionLocal() as db:
+        sync_plugins(db, runner, plugin_dir(tmp_path))
+        [v] = db.query(PluginVersion).all()
+        assert (v.image, v.digest) == ("b13nyx-plugin/template:0.1.0", "sha256:own")
+        assert v.manifest["runtime"]["image"] == "b13nyx-plugin/template:0.1.0"

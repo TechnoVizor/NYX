@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SeverityBadge } from "@/components/findings/severity-badge";
 import { Button } from "@/components/ui/button";
 import { EventList } from "@/components/plugins/run-panel";
+import { ScanOutcome } from "@/components/scans/scan-outcome";
 import { StatusText } from "@/components/scans/scan-status";
 import { useApiText } from "@/lib/api/use-api-text";
 import { api, ApiError } from "@/lib/api/client";
@@ -42,7 +43,7 @@ export function ScanOverview({ id }: { id: string }) {
     <div className="flex flex-col gap-8">
       <section className="flex flex-wrap items-center gap-4">
         <span className="flex flex-wrap gap-3">{scan.plugin_ids.map((p) => <PluginTile key={p} id={p} withName />)}</span>
-        {scan.error && <span className="text-xs text-sev-critical">{apiText(scan.error)}</span>}
+        {live && scan.error && <span className="text-xs text-sev-critical">{apiText(scan.error)}</span>}
         {canControl && (
           <span className="ml-auto flex gap-2">
             {scan.status === "PAUSED"
@@ -53,6 +54,8 @@ export function ScanOverview({ id }: { id: string }) {
         )}
       </section>
       {err && <p role="alert" className="text-sm text-sev-critical">{err}</p>}
+      <ScanOutcome scan={scan} runs={runs} />
+      {live && (
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[[t("followed"), scan.targets_in_scope], [t("outOfScope"), scan.targets_out_of_scope],
           [t("runs"), Object.values(scan.runs).reduce((a, b) => a + (b ?? 0), 0)], [t("eventsTitle"), scan.events]].map(([k, v]) => (
@@ -62,6 +65,8 @@ export function ScanOverview({ id }: { id: string }) {
           </div>
         ))}
       </section>
+      )}
+      {live && (
       <section className="flex flex-wrap items-center gap-3">
         <span className="text-xs text-subtle">{t("findings")}</span>
         {severities.filter((s) => scan.findings_by_severity[s]).map((s) => (
@@ -70,6 +75,7 @@ export function ScanOverview({ id }: { id: string }) {
         {!Object.keys(scan.findings_by_severity).length && <span className="text-xs text-muted-foreground">{t("noneYet")}</span>}
         <Link href={`/app/scans/${id}/findings`} className="text-xs underline">{t("openList")}</Link>
       </section>
+      )}
       <section>
         <h2 className="mb-3 text-sm font-semibold">{t("runsTitle")}</h2>
         <ul className="rounded-lg border border-border bg-card text-sm">
@@ -79,6 +85,7 @@ export function ScanOverview({ id }: { id: string }) {
                 <span className="inline-flex items-center gap-2 font-medium"><PluginTile id={r.plugin_id} />{name(r.plugin_id)}</span>
                 <StatusText status={r.status} />
                 <span className="text-xs text-subtle">{r.targets.length === 1 ? r.targets[0].value : t("targetsCount", { count: r.targets.length })} · {t("events", { count: r.event_count })}{r.attempt > 1 && ` · ${t("attempt", { n: r.attempt })}`}</span>
+                {r.coverage_incomplete && <span className="text-xs text-sev-high">{t("skippedChecks", { count: r.warnings.length })}</span>}
                 {r.error && <span className="text-xs text-sev-critical">{apiText(r.error).slice(0, 120)}</span>}
               </button>
               {open === r.id && <RunEvents id={r.id} polling={r.status === "PENDING" || r.status === "RUNNING"} />}

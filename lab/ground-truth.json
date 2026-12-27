@@ -1,0 +1,15 @@
+{
+  "about": "What the lab testbed plants (lab/testbed) and the finding a Balanced scan must report for each. Checked by lab/ground_truth.py: plugin_id and template_id equal, the finding's matched_at ends with matched_at. Measured with nuclei 3.11.1, nuclei-templates v10.5.0.",
+  "scope": "nyx-lab.test",
+  "target": {"type": "domain", "value": "testbed.nyx-lab.test"},
+  "profile": "Balanced",
+  "expect": [
+    {"id": "git-config", "planted": "default.conf /.git/config -> html/git-config", "plugin_id": "projectdiscovery.nuclei", "template_id": "git-config", "matched_at": "https://testbed.nyx-lab.test/.git/config"},
+    {"id": "dotenv-generic", "planted": "default.conf /.env -> html/env.txt", "plugin_id": "projectdiscovery.nuclei", "template_id": "generic-env", "matched_at": "https://testbed.nyx-lab.test/.env"},
+    {"id": "dotenv-laravel", "planted": "html/env.txt has APP_KEY= and DB_PASSWORD=", "plugin_id": "projectdiscovery.nuclei", "template_id": "laravel-env", "matched_at": "https://testbed.nyx-lab.test/.env"},
+    {"id": "dir-listing", "planted": "default.conf /files/ autoindex; reached only via katana's endpoint -> nuclei", "plugin_id": "projectdiscovery.nuclei", "template_id": "dir-listing", "matched_at": "https://testbed.nyx-lab.test/files/"},
+    {"id": "self-signed-cert", "planted": "Dockerfile: self-signed certificate on 443", "plugin_id": "projectdiscovery.nuclei", "template_id": "self-signed-ssl", "matched_at": "testbed.nyx-lab.test:443"},
+    {"id": "server-version", "planted": "default.conf server_tokens on", "plugin_id": "projectdiscovery.nuclei", "template_id": "nginx-version", "matched_at": "https://testbed.nyx-lab.test"},
+    {"id": "grafana-cve-2025-4123", "planted": "default.conf fake Grafana redirect; the template needs OAST", "plugin_id": "projectdiscovery.nuclei", "template_id": "CVE-2025-4123", "matched_at": "https://testbed.nyx-lab.test/public/..%2F%5coast.pro%2F%3f%2F..%2F.."}
+  ]
+}

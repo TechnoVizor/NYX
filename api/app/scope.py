@@ -3,12 +3,13 @@
 import ipaddress
 import re
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
 _LABEL = r"(?!-)[a-z0-9-]{1,63}(?<!-)"
 _DOMAIN = re.compile(rf"^(?=.{{1,253}}$)(?:{_LABEL}\.)+{_LABEL}$")
 WIDEST_PREFIX = {4: 16, 6: 48}
+TargetType = Literal["domain", "ip", "cidr", "url", "endpoint", "service"]  # what parse_target reads
 
 
 class ScopeLike(Protocol):
@@ -68,11 +69,11 @@ def parse_target(type: str, value: str):
     # so what is checked here is exactly what the plugin receives.
     if any(c.isspace() or not c.isprintable() for c in value):
         raise ValueError("Targets cannot contain spaces, line breaks or control characters.")
-    if type in ("url", "service") and ("@" in value or "\\" in value):
+    if type in ("url", "endpoint", "service") and ("@" in value or "\\" in value):
         raise ValueError("URLs with @ or backslashes are refused: they can point somewhere other than they look.")
     if type == "service":
         value, type = _service(value)[0], "domain"
-    elif type == "url":
+    elif type in ("url", "endpoint"):
         host = urlsplit(value if "://" in value else f"//{value}").hostname
         if not host:
             raise ValueError(f"{value!r} has no host.")
@@ -94,6 +95,8 @@ def normalized_target(type: str, value: str) -> dict:
     kind, parsed = parse_target(type, value)
     if type == "url":
         return {"type": "url", "value": canonical_url(value)}
+    if type == "endpoint":  # a path for checks to start from (M8): no query or fragment, those are for fuzzing
+        return {"type": "endpoint", "value": canonical_url(urlunsplit(urlsplit(value)._replace(query="", fragment="")))}
     if type == "service":
         host = f"[{parsed}]" if kind == "ip" and parsed.version == 6 else str(parsed)
         return {"type": "service", "value": f"{host}:{_service(value)[1]}"}

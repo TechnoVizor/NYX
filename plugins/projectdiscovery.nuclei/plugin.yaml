@@ -15,7 +15,7 @@ classification:
   risk_level: safe_active
   trust_level: verified
 io:
-  accepts: [url]
+  accepts: [url, endpoint]
   produces: [finding, log, progress]
 resources:
   cpu: 1.0
@@ -27,8 +27,12 @@ permissions:
   raw_socket: false
   host_mounts: false
   docker_socket: false
+  oast: true  # the stack's own interactsh server; callbacks from targets outside it cannot arrive
 limits:
-  default_rate_limit: 150
+  # Per shard: a batch runs as 4 parallel runs (adapter.py SHARDS), 4 x 75 = 300 req/s, the default per-IP budget
+  # (NYX_IP_RATE_BUDGET). Each run's share of that budget is what it gets, so this is a ceiling.
+  default_rate_limit: 75
+  shards: 4
 config_schema:
   type: object
   additionalProperties: false

@@ -9,7 +9,7 @@ const day = (i: number, by?: Partial<typeof zero>) => {
   return { date: `2026-10-${String(i).padStart(2, "0")}`, count: Object.values(b).reduce((a, n) => a + n, 0), ...(by ? { by_severity: b } : {}) };
 };
 const dash = (over: Partial<Dashboard> = {}): Dashboard => ({
-  open_by_severity: { critical: 1, high: 11, medium: 3, low: 2, info: 0 },
+  open_by_severity: { critical: 1, high: 11, medium: 3, low: 2 }, open_info: 4,
   open_total: 17, assets_total: 20, assets_new_7d: 19,
   findings_per_day: Array.from({ length: 30 }, (_, i) => day(i + 1, i >= 27 ? { high: 2, low: 1 } : {})),
   recent_scans: [], top_assets: [], ...over,

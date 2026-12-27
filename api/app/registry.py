@@ -37,7 +37,10 @@ def sync_plugins(db: Session, runner: RunnerClient, root: Path | None = None) ->
             cls["trust_level"],
         )
         db.add(plugin)
-        digest = runner.digest(m["runtime"]["image"])
+        image = m["runtime"]["image"]
+        if image.startswith("nyx-plugin/"):
+            m["runtime"]["image"] = image = settings.plugin_image_prefix + image.removeprefix("nyx-plugin")
+        digest = runner.digest(image)
         version = db.scalar(
             select(PluginVersion).where(
                 PluginVersion.plugin_id == meta["id"],
@@ -47,7 +50,7 @@ def sync_plugins(db: Session, runner: RunnerClient, root: Path | None = None) ->
         )
         if version is None:
             version = PluginVersion(
-                plugin_id=meta["id"], version=meta["version"], image=m["runtime"]["image"], digest=digest, manifest=m
+                plugin_id=meta["id"], version=meta["version"], image=image, digest=digest, manifest=m
             )
             db.add(version)
             db.flush()
