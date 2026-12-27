@@ -64,6 +64,7 @@
     "ip": "IP address",
     "cidr": "IP range",
     "url": "URL",
+    "endpoint": "Endpoint",
     "service": "Host and port"
   },
   "status": {

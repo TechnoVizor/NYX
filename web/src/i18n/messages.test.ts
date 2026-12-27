@@ -85,7 +85,8 @@ test("the enums the app can receive all have words", () => {
   has("status.scan", ["CREATED", "PENDING", "RUNNING", "PAUSED", "COMPLETED", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED"]);
   has("status.finding", ["open", "confirmed", "false_positive", "accepted_risk", "fixed"]);
   has("risk", ["passive", "safe_active", "active", "intrusive"]);
-  has("targetType", ["domain", "ip", "cidr", "url", "service"]);
+  const targetTypes = JSON.parse(readFileSync(new URL("../../../plugins/schemas/event.schema.json", import.meta.url), "utf8")).properties.target.properties.type.enum as string[];
+  has("targetType", targetTypes);
   has("assets.kind", ["http_service", "subdomain", "domain", "ip", "port", "certificate", "endpoint"]);
   has("role", ["admin", "analyst", "viewer"]);
   has("scanTabs", ["overview", "findings", "evidence", "metrics"]);

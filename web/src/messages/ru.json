@@ -64,6 +64,7 @@
     "ip": "IP-адрес",
     "cidr": "Диапазон IP",
     "url": "URL",
+    "endpoint": "Эндпоинт",
     "service": "Хост и порт"
   },
   "status": {
